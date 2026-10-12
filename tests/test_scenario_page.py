@@ -251,6 +251,35 @@ def test_exact_frames_built_for_the_recording_are_recognised(application, record
     assert exact_library(scenario, page.libraries).key == folder.lower()
 
 
+def test_the_recorded_greenhouse_build_is_kept_and_serves_nearby_days(application, recorded_session):
+    import json
+
+    from buckwheat_twin.simulation.frames import frame_for_day
+
+    settings = recorded_session.settings
+    recorded_session.set_sowing_date(pd.Timestamp("2030-01-01"))
+    page = ScenarioPage(recorded_session)
+    scenario = page.scenario()
+    _, folder = blender_build.prepare_job(settings, scenario.events(), [0, 10], scenario.describe(),
+                                          "Recorded greenhouse", blender_build.RECORDED_FOLDER)
+    assert folder == "recorded_greenhouse"
+    library = write_plant_library(settings.plant_library, folder, states=2)   # days 0 and 10
+    manifest = json.loads((library / "manifest.json").read_text(encoding="utf-8"))
+    manifest.update(scenario="CUSTOM", title="Recorded greenhouse", timeline=scenario.events())
+    (library / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    blender_build.remove_old_custom_libraries(settings.plant_library)     # a custom build leaves it
+    page._end_build()
+
+    near = frame_for_day(scenario, page.bed, 11, page.libraries)
+    far = frame_for_day(scenario, page.bed, 5, page.libraries)
+    assert near.exact and near.library_key == "recorded_greenhouse" and near.day == 10
+    assert "on day 10, the nearest day built" in near.note
+    assert not far.exact
+
+    blender_build.remove_recorded_library(settings.plant_library)
+    assert not library.exists()
+
+
 def test_history_opens_the_simulated_bed_for_the_cursor_day(application, recorded_session):
     window = MainWindow(recorded_session, StandInBridge)
     window.twin.bridge.message.emit({"type": "ready"})

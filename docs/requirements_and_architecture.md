@@ -127,7 +127,7 @@ means after it.
 | R10 | Scenario engine: change conditions, see a simulated response, linked to the 3D view; follows the recorded greenhouse | In (done) |
 | R11 | Sensor forecasting baselines with evaluation on held-out days; forecasts past the end of the recording | In (done) |
 | R12 | Growth prediction from measured targets | Later (needs the new dataset) |
-| R13 | Windows packaging, user guide, test report | In (basic), Later (polished) |
+| R13 | Windows packaging, user guide, test report | Packaging and user guide done; test report in progress |
 | R14 | Simple local login with roles | Later |
 
 Quality requirements: the dataset is never modified; the interface stays
@@ -205,7 +205,11 @@ rule-based simulation.
   keep the generator's defaults.
 - The Sensor history page sends the cursor's day to the 3D view: the bed as
   the rules simulate it on that day from the conditions recorded up to then,
-  labelled Simulated and "not measured from the photo".
+  labelled Simulated and "not measured from the photo". Building exact 3D
+  frames for the recorded greenhouse with no what-if change saves them in
+  `assets\exported\recorded_greenhouse`, which later custom builds do not
+  delete; Sensor history then shows exact views (the built day or the day next
+  to it) instead of the closest pre-built one.
 - The Python rules give the same growth and health figures as the generator.
   A test compares them with every exported plant library, state by state.
 - Every result is tagged Simulated. The Scenarios page lists each parameter

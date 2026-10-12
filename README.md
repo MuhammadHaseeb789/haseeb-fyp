@@ -8,7 +8,9 @@ Status: the desktop application has an overview, sensor history tied to the
 photographs, an embedded 3D view of the bed, a scenario page where the bed
 follows the recorded greenhouse (or ideal conditions) with what-if changes,
 sensor forecasts from trained models including the next 24 hours, and a data
-quality page. The Windows build and user guide come next. See
+quality page. It can be packaged as a Windows application folder.
+
+How to use it: `docs/user_guide.md`. See
 `docs/requirements_and_architecture.md` for the plan and the reasons behind it.
 
 ## Rules the project follows
@@ -60,6 +62,30 @@ Blender is needed only for that export and for the optional "Build exact 3D
 frames" button on the Scenarios page, which runs it in the background. The
 application itself runs without Blender.
 
+## Windows application folder
+
+The application can be packaged as a folder with `BuckwheatTwin.exe`, which
+runs without Python or conda:
+
+```powershell
+python -m pip install -r requirements-build.txt
+python scripts\build_app.py
+```
+
+The result is `build\BuckwheatTwin\`. Open `BuckwheatTwin.exe` in it. The
+folder holds copies of the 3D plant libraries and of the application's
+database, and a `config.toml` that points at the dataset where it is now. For
+a folder that can be copied to another computer, build with
+`python scripts\build_app.py --copy-dataset`. Running the build again
+replaces the folder.
+
+- The packaged application leaves out PyTorch, so its "Train and evaluate"
+  trains every model except the LSTM and GRU networks. Results trained before
+  packaging, including the networks, are kept and shown.
+- `BuckwheatTwin.exe --self-check` checks the packaged parts without opening
+  a window and writes the result to `app_data\app.log` in that folder.
+- "Build exact 3D frames" still needs Blender installed.
+
 ## Folders
 
 | Folder | Contents |
@@ -68,7 +94,9 @@ application itself runs without Blender.
 | `assets/` | Blender model, its generator script, and exported GLB growth states |
 | `src/buckwheat_twin/` | Application code |
 | `tests/` | Automated tests (synthetic data is used only here) |
-| `scripts/` | One-off command-line tools |
+| `scripts/` | Command-line tools, including the Windows build (`build_app.py`) |
+| `packaging/` | Entry point of the packaged Windows application |
+| `build/` | Created by the Windows build; safe to delete |
 | `docs/` | Proposal, SRS, and the requirements and architecture note |
 | `reports/` | Generated audit outputs |
 | `app_data/` | The application's own database: photo measurements and manual labels |

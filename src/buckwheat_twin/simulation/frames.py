@@ -73,9 +73,22 @@ def frames_for_days(scenario: Scenario, bed: list[BedDay], first: int, last: int
     return frames
 
 
+NEAREST_BUILT_DAY = 1      # an exact build made every other day still serves the day between
+
+
 def frame_for_day(scenario: Scenario, bed: list[BedDay], day: int,
                   libraries: list[PlantLibrary]) -> Frame | None:
-    """The 3D view for one simulated day: exact if one was generated, else the closest."""
+    """The 3D view for one simulated day: a state generated for exactly these
+    conditions on that day or the next to it, else the closest pre-built view."""
     day = max(0, min(int(day), len(bed) - 1))
+    exact = exact_library(scenario, libraries)
+    if exact is not None and exact.states:
+        state = min(exact.states, key=lambda s: abs(s.simulated_day - day))
+        built = int(round(state.simulated_day))
+        if abs(built - day) <= NEAREST_BUILT_DAY:
+            when = "that day" if built == day else f"day {built}, the nearest day built"
+            return Frame(built, exact.key, state.index, True,
+                         f"Simulated day {day}. This view was generated for exactly these "
+                         f"conditions on {when}.")
     frames = frames_for_days(scenario, bed, day, day, libraries)
     return frames[0] if frames else None

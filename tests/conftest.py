@@ -141,10 +141,11 @@ except ImportError:                 # PySide6 not installed: interface tests are
 
 # ---- ending the test run ------------------------------------------------------
 # The desktop application closes cleanly. The test run, however, leaves dozens
-# of half-used windows behind, and PySide's own clean-up at interpreter exit can
-# then crash on some systems AFTER every result has been reported. So once
-# pytest has finished and printed its summary, the process ends directly with
-# pytest's own exit status.
+# of half-used windows behind, and on Linux PySide's own clean-up at interpreter
+# exit can then crash AFTER every result has been reported. There, once pytest
+# has printed its summary, the process ends directly with pytest's own exit
+# status. Windows does not need this (ending the process directly there makes Qt
+# print thread warnings instead), so it exits normally.
 
 _exit_status: int | None = None
 
@@ -159,7 +160,8 @@ def pytest_unconfigure(config):
     import os
     import sys
 
-    if _exit_status is not None and "PySide6.QtWidgets" in sys.modules:
+    if (_exit_status is not None and sys.platform.startswith("linux")
+            and "PySide6.QtWidgets" in sys.modules):
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(_exit_status)

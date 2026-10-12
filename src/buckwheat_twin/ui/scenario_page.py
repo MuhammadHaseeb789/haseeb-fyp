@@ -186,7 +186,7 @@ class ScenarioPage(QWidget):
     def _build_controls(self) -> QWidget:
         card = QFrame()
         card.setObjectName("card")
-        card.setFixedWidth(384)
+        card.setFixedWidth(412)
         layout = QVBoxLayout(card)
         layout.setContentsMargins(14, 12, 14, 12)
         layout.setSpacing(8)
@@ -269,7 +269,7 @@ class ScenarioPage(QWidget):
                 if unit:
                     spin.setSuffix(f" {SHORT_UNITS.get(unit, unit)}")
                     spin.setToolTip(f"{label} in {unit}")
-                spin.setFixedWidth(122)
+                spin.setFixedWidth(136)
                 spin.valueChanged.connect(self._edited)
                 grid.addWidget(spin, row_number, column)
                 store[key] = spin
@@ -644,9 +644,14 @@ class ScenarioPage(QWidget):
         else:
             days = blender_build.animation_days(first, last)
             self.build_button.setEnabled(True)
+            scenario = self.scenario()
+            kept = (" These frames are kept and also used by Sensor history's \"View this day "
+                    "in the 3D twin\"." if scenario.recorded is not None
+                    and not scenario.differences() else "")
             self.build_button.setToolTip(
                 f"Runs Blender in the background to generate {len(days)} frames for these exact "
-                "conditions. Its window is not opened and the original model is not changed.")
+                "conditions. Its window is not opened and the original model is not changed."
+                + kept)
         self.animation_note.setText(text)
 
     def _play_in_3d(self) -> None:
@@ -662,12 +667,17 @@ class ScenarioPage(QWidget):
         scenario = self.scenario()
         first, last = self.animation_range()
         days = blender_build.animation_days(first, last)
-        blender_build.remove_old_custom_libraries(settings.plant_library)
+        plain_recording = scenario.recorded is not None and not scenario.differences()
+        if plain_recording:            # kept, so Sensor history can show exact views
+            blender_build.remove_recorded_library(settings.plant_library)
+        else:
+            blender_build.remove_old_custom_libraries(settings.plant_library)
         title = ("Custom scenario" if scenario.recorded is None else
                  "Recorded greenhouse with a what-if change" if scenario.differences() else
                  "Recorded greenhouse")
-        job_file, _ = blender_build.prepare_job(settings, scenario.events(), days,
-                                                scenario.describe(), title)
+        job_file, _ = blender_build.prepare_job(
+            settings, scenario.events(), days, scenario.describe(), title,
+            blender_build.RECORDED_FOLDER if plain_recording else None)
         log = settings.project_root / "reports" / "custom_build.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         process = QProcess(self)

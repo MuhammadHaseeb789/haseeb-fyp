@@ -20,6 +20,7 @@ from ..config import Settings
 from ..viewer.library import CUSTOM_PREFIX, MANIFEST_NAME
 
 MAX_FRAMES = 26
+RECORDED_FOLDER = "recorded_greenhouse"     # kept: the bed following the recording, no what-if
 EXPORT_SCRIPT = Path("scripts") / "export_plant_states.py"
 JOB_FOLDER = "jobs"
 
@@ -60,10 +61,19 @@ def remove_old_custom_libraries(library_root: Path) -> None:
             shutil.rmtree(folder, ignore_errors=True)
 
 
+def remove_recorded_library(library_root: Path) -> None:
+    """Delete the previous build of the recorded greenhouse before a new one."""
+    folder = Path(library_root) / RECORDED_FOLDER
+    if folder.is_dir() and (folder / MANIFEST_NAME).is_file():
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def prepare_job(settings: Settings, events: list[dict], days: list[int],
-                description: str, title: str = "Custom scenario") -> tuple[Path, str]:
-    """Write the job file Blender will read. Returns (job file, output folder name)."""
-    folder = f"{CUSTOM_PREFIX}{time.strftime('%Y%m%d_%H%M%S')}"
+                description: str, title: str = "Custom scenario",
+                folder: str | None = None) -> tuple[Path, str]:
+    """Write the job file Blender will read. Returns (job file, output folder name).
+    Custom builds get a new dated folder; `folder` names a fixed one instead."""
+    folder = folder or f"{CUSTOM_PREFIX}{time.strftime('%Y%m%d_%H%M%S')}"
     job_dir = Path(settings.app_data) / JOB_FOLDER
     job_dir.mkdir(parents=True, exist_ok=True)
     job_file = job_dir / "custom_scenario.json"

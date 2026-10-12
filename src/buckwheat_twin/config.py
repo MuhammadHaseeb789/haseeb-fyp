@@ -9,6 +9,7 @@ Nothing in the dataset folders is ever written to.
 from __future__ import annotations
 
 import os
+import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,10 +29,13 @@ class Settings:
 
 
 def find_project_root() -> Path:
-    """The project folder: an override variable, else two levels above src."""
+    """The project folder: an override variable; in the packaged application,
+    the folder holding BuckwheatTwin.exe; otherwise two levels above src."""
     override = os.environ.get(ROOT_VARIABLE)
     if override:
         return Path(override).resolve()
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parents[2]
 
 

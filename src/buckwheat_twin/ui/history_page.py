@@ -451,8 +451,10 @@ class HistoryPage(QWidget):
                 f"the rules from the greenhouse conditions recorded up to that day: {day.stage}, "
                 f"growth {day.growth_factor:.2f}, bed health {day.health_mean:.2f}. Not measured "
                 f"from the photo.{older} "
-                + ("This view was generated for exactly these conditions." if frame.exact
-                   else frame.note.removeprefix(f"Simulated day {day.day}. ")))
+                + frame.note.removeprefix(f"Simulated day {day.day}. ")
+                + ("" if frame.exact else
+                   " For an exact view, open Scenarios with Recorded greenhouse and No change, "
+                   "and choose Build exact 3D frames (needs Blender, once)."))
         return frame.library_key, frame.state_index, note
 
     def _view_in_twin(self) -> None:
