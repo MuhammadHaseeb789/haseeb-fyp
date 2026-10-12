@@ -1,0 +1,18 @@
+{
+    "timestamp": "2026-10-09 19:02:20",
+    "image": "images/2026/10/09/img_20261009_190220.jpg",
+    "status": "OK",
+    "soilTemp1": 30.5625,
+    "soilTemp2": 30.1875,
+    "airTemperature": 29.68108,
+    "humidity": 80.62165,
+    "ambientTemperature": null,
+    "objectTemperature": null,
+    "soilMoisture1": 816,
+    "soilMoisture2": 1042,
+    "co2": 772,
+    "nitrogen": 3,
+    "phosphorus": 4,
+    "potassium": 8,
+    "par": 2
+}

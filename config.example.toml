@@ -1,0 +1,15 @@
+# Copy this file to config.toml and edit it to use different folders.
+# Relative paths are taken from the project root. Absolute paths also work,
+# for example: sensor_root = "E:/greenhouse_run2/data"
+
+[paths]
+sensor_root = "dataset/data/data"
+image_root = "dataset/images"
+plant_library = "assets/exported"
+app_data = "app_data"
+
+# Optional. Blender is used only to build exact 3D frames for a custom
+# scenario. If this is left out, the application looks in the usual
+# installation folder. Everything else works without Blender.
+# [tools]
+# blender = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"

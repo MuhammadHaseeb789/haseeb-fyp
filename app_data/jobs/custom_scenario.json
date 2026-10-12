@@ -1,0 +1,46 @@
+{
+  "events": [
+    {
+      "day": 0,
+      "AIR_TEMPERATURE": 25.0,
+      "SOIL_TEMPERATURE": 22.0,
+      "AIR_HUMIDITY": 65.0,
+      "SOIL_MOISTURE": 70.0,
+      "LIGHT_INTENSITY": 700.0,
+      "SOIL_PH": 6.5,
+      "SOIL_EC": 1.2
+    },
+    {
+      "day": 19,
+      "AIR_TEMPERATURE": 16.0,
+      "SOIL_TEMPERATURE": 37.0,
+      "AIR_HUMIDITY": 41.0,
+      "SOIL_MOISTURE": 20.0,
+      "LIGHT_INTENSITY": 105.0,
+      "SOIL_PH": 6.5,
+      "SOIL_EC": 1.2
+    }
+  ],
+  "days": [
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35
+  ],
+  "folder": "custom_20261012_145121",
+  "title": "Custom scenario",
+  "description": "Normal conditions are the generator's optimum. From day 19: air temperature 16 \u00b0C, soil temperature 37 \u00b0C, relative humidity 41 % RH, soil moisture 20%, light 105 \u00b5mol/m\u00b2/s."
+}

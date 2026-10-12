@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "buckwheat-twin"
+version = "0.1.0"
+description = "AI-based digital twin of a greenhouse buckwheat bed (final year project)"
+requires-python = ">=3.12"
+dependencies = ["numpy", "pandas", "pillow", "PySide6", "pyqtgraph", "scikit-learn"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+deep = ["torch"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+buckwheat_twin = ["viewer/web/*", "viewer/web/vendor/three/*", "viewer/web/vendor/three/*/*",
+                  "viewer/web/vendor/three/*/*/*", "viewer/web/vendor/three/*/*/*/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

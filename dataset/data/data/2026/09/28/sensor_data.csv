@@ -1,0 +1,3 @@
+timestamp,soilTemp1,soilTemp2,airTemperature,humidity,ambientTemperature,objectTemperature,soilMoisture1,soilMoisture2,co2,nitrogen,phosphorus,potassium,par,image,status
+2026-09-28 11:52:38,32.5625,32.125,45.74578,35.60181,,,1065,1437,687,14,20,40,738,images/2026/09/28/img_20260928_115239.jpg,OK
+2026-09-28 11:57:40,32.5,32.3125,43.95132,37.21927,,,901,1283,661,14,20,41,304,images/2026/09/28/img_20260928_115740.jpg,OK
