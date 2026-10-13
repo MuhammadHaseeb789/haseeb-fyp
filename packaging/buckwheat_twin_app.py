@@ -6,6 +6,8 @@ message from the 3D view, goes to app_data/app.log instead.
     BuckwheatTwin.exe                 opens the application
     BuckwheatTwin.exe --self-check    checks the packaged parts without opening a
                                       window and writes the result to app_data/app.log
+    BuckwheatTwin.exe --check-3d      finds a way of drawing the 3D view on this
+                                      computer (add --apply to save it in config.toml)
 """
 
 import multiprocessing
@@ -49,6 +51,10 @@ def main() -> int:
         log = open(log_folder / "app.log", "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stdout or log
         sys.stderr = sys.stderr or log
+    if "--check-3d" in sys.argv:
+        from buckwheat_twin.viewer.check import main as check_3d
+
+        return check_3d(sys.argv[1:])
     if "--self-check" in sys.argv:
         try:
             return self_check()

@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
@@ -19,6 +19,7 @@ from .scheme import SCHEME, WEB_ROOT, FolderHandler
 
 MESSAGE_PREFIX = "TWIN:"
 PAGE_ADDRESS = "twin://app/viewer.html"
+START_TIMEOUT_MS = 25000          # longer than the page's own 15-second check
 
 
 class _Page(QWebEnginePage):
@@ -44,10 +45,39 @@ class WebBridge(QObject):
         profile.installUrlSchemeHandler(SCHEME, self._handler)
         self.widget = QWebEngineView()
         self._page = _Page(profile, self.widget)
-        self._page.message.connect(self.message)
+        self._page.message.connect(self._from_page)
+        self._page.loadFinished.connect(self._loaded)
+        self._page.renderProcessTerminated.connect(self._render_process_ended)
         self.widget.setPage(self._page)
         self.widget.setContextMenuPolicy(self.widget.contextMenuPolicy().NoContextMenu)
+        self._heard_from_page = False
+        self._watchdog = QTimer(self)
+        self._watchdog.setSingleShot(True)
+        self._watchdog.timeout.connect(self._no_answer)
+        self._watchdog.start(START_TIMEOUT_MS)
         self._page.load(QUrl(PAGE_ADDRESS))
+
+    # ---- problems the page cannot report itself ----------------------------------
+
+    def _from_page(self, message: dict) -> None:
+        self._heard_from_page = True
+        self.message.emit(message)
+
+    def _loaded(self, ok: bool) -> None:
+        if not ok:
+            self.message.emit({"type": "error", "message": "the 3D page could not be loaded"})
+
+    def _render_process_ended(self, status, exit_code: int) -> None:
+        if status == QWebEnginePage.RenderProcessTerminationStatus.NormalTerminationStatus:
+            return                                  # the page was closed on purpose
+        name = getattr(status, "name", str(status))
+        self.message.emit({"type": "error", "message": f"the browser process that draws the 3D "
+                           f"view stopped ({name}, exit code {exit_code})"})
+
+    def _no_answer(self) -> None:
+        if not self._heard_from_page:
+            self.message.emit({"type": "error", "message": "the 3D view did not answer within "
+                               f"{START_TIMEOUT_MS // 1000} seconds"})
 
     def show_state(self, library_key: str, soil_file: str, state_file: str,
                    next_file: str | None) -> None:
@@ -60,5 +90,7 @@ class WebBridge(QObject):
 
     def shut_down(self) -> None:
         """Release the browser page before the application exits."""
+        self._watchdog.stop()
+        self._page.renderProcessTerminated.disconnect(self._render_process_ended)
         self.widget.setPage(None)
         self._page.deleteLater()

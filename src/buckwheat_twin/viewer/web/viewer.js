@@ -133,4 +133,7 @@ window.addEventListener('error', (event) => report({ type: 'error', message: eve
 
 resize();
 resetView();
-report({ type: 'ready', renderer: renderer.getContext().getParameter(renderer.getContext().VERSION) });
+const gl = renderer.getContext();
+const gpuInfo = gl.getExtension('WEBGL_debug_renderer_info');
+report({ type: 'ready', renderer: gl.getParameter(gl.VERSION),
+         gpu: gpuInfo ? gl.getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL) : '' });

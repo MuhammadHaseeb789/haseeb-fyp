@@ -26,6 +26,7 @@ class Settings:
     plant_library: Path     # exported GLB growth states
     app_data: Path          # database and other files the application creates
     blender: Path | None = None   # blender.exe, only for building exact 3D scenario frames
+    rendering: str = "auto"       # how the 3D view is drawn, see viewer/rendering.py
 
 
 def find_project_root() -> Path:
@@ -42,6 +43,7 @@ def find_project_root() -> Path:
 def load_settings(project_root: Path | None = None) -> Settings:
     root = (project_root or find_project_root()).resolve()
     blender = None
+    rendering = "auto"
     paths = {
         "sensor_root": "dataset/data/data",
         "image_root": "dataset/images",
@@ -54,6 +56,7 @@ def load_settings(project_root: Path | None = None) -> Settings:
             document = tomllib.load(handle)
         configured = document.get("paths", {})
         blender = document.get("tools", {}).get("blender")
+        rendering = str(document.get("viewer", {}).get("rendering", rendering))
         unknown = set(configured) - set(paths)
         if unknown:
             raise ValueError(f"Unknown entries in {config_file}: {sorted(unknown)}")
@@ -64,4 +67,5 @@ def load_settings(project_root: Path | None = None) -> Settings:
         return path if path.is_absolute() else root / path
 
     return Settings(project_root=root, blender=Path(blender) if blender else None,
+                    rendering=rendering,
                     **{key: resolve(value) for key, value in paths.items()})

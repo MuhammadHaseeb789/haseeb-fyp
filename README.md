@@ -42,6 +42,7 @@ Run these from the project root with the `buckwheat-twin` environment active.
 | `python -m pytest` | Runs the tests |
 | `python -m buckwheat_twin summary` | Loads the dataset and prints a quality summary |
 | `python -m buckwheat_twin train` | Trains the forecasting models, prints how each did on the test days, and forecasts past the end of the recording |
+| `python -m buckwheat_twin check3d --apply` | Finds a way of drawing the 3D view on this computer and saves it in `config.toml` |
 | `python -m buckwheat_twin photos` | Measures the photos, finds camera positions, saves them to `app_data\twin.sqlite3` |
 | `python scripts\audit_dataset.py` | Checks every sensor row against the photos on disk |
 | `python scripts\photo_overview.py` | Builds the photo contact sheet and per-photo statistics |

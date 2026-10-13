@@ -15,12 +15,21 @@ from .main_window import MainWindow
 from .session import load_session
 
 
-def run() -> int:
-    # Both lines must come before the application object exists: the embedded
-    # browser shares graphics with the window, and serves its own addresses.
-    QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+def prepare_web_engine(rendering: str) -> None:
+    """Everything that must happen before the application object exists: the
+    embedded browser shares graphics with the window, serves its own
+    addresses, and is told how to draw."""
+    from ..viewer import rendering as modes
     from ..viewer.scheme import register_scheme
+
+    modes.apply(rendering)
+    QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     register_scheme()
+
+
+def run() -> int:
+    settings = load_settings()
+    prepare_web_engine(settings.rendering)
 
     application = QApplication.instance() or QApplication(sys.argv)
     application.setApplicationName("Buckwheat Digital Twin")
@@ -32,7 +41,7 @@ def run() -> int:
     application.setStyleSheet(theme.STYLE_SHEET)
     theme.configure_charts()
     try:
-        session = load_session(load_settings())
+        session = load_session(settings)
     except DatasetError as error:
         QMessageBox.critical(None, "Dataset not found",
                              f"{error}\n\nCheck the folders in config.toml, "

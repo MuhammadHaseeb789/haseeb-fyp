@@ -357,7 +357,12 @@ class TwinPage(QWidget):
             self.status.setText(f"Drawn in {message.get('milliseconds', 0)} ms, "
                                 f"{message.get('triangles', 0):,} triangles")
         elif kind == "error":
-            self.status.setText(f"3D view problem: {message.get('message', 'unknown')}")
+            text = f"3D view problem: {message.get('message', 'unknown')}."
+            if not self._ready:
+                text += (" To find settings that work on this computer, run the 3D check "
+                         "(see the user guide, section 9).")
+            self.status.setText(text)
+            self.status.setWordWrap(True)
 
     def _toggle_play(self, playing: bool) -> None:
         self.play_button.setText("Pause" if playing else "Play growth")

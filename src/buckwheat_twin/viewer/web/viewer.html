@@ -10,6 +10,21 @@
   #message { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
              padding: 24px; text-align: center; color: #52514e; }
 </style>
+<script>
+  // Report files that fail to load and script errors before the 3D code runs,
+  // so the application can say what went wrong instead of waiting.
+  window.addEventListener('error', (event) => {
+    const target = event.target || {};
+    const message = event.message || ('could not load ' + (target.src || target.href || 'a file'));
+    console.log('TWIN:' + JSON.stringify({ type: 'error', message: message }));
+  }, true);
+  setTimeout(() => {
+    if (!window.twin) {
+      console.log('TWIN:' + JSON.stringify({ type: 'error',
+        message: 'the 3D script did not start within 15 seconds' }));
+    }
+  }, 15000);
+</script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three/build/three.module.min.js",
                "three/addons/": "./vendor/three/examples/jsm/" } }

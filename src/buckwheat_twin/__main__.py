@@ -4,6 +4,8 @@
     python -m buckwheat_twin photos    measure the photos and find camera positions
     python -m buckwheat_twin train     train and evaluate the forecasting models
     python -m buckwheat_twin app       open the desktop application
+    python -m buckwheat_twin check3d   find a way of drawing the 3D view on this computer
+                                       (add --apply to save it in config.toml)
 """
 
 from __future__ import annotations
@@ -120,13 +122,16 @@ def print_training() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="buckwheat_twin")
-    parser.add_argument("command", choices=["summary", "photos", "train", "app"])
-    arguments = parser.parse_args()
+    parser.add_argument("command", choices=["summary", "photos", "train", "app", "check3d"])
+    arguments, extra = parser.parse_known_args()
     try:
         if arguments.command == "summary":
             return print_summary()
         if arguments.command == "train":
             return print_training()
+        if arguments.command == "check3d":
+            from .viewer.check import main as check_3d
+            return check_3d(extra)
         if arguments.command == "app":
             from .ui.app import run
             return run()

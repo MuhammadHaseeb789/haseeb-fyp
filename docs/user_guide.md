@@ -233,9 +233,29 @@ building new 3D frames or training if the packaged folder should include them.
 | Problem | What to do |
 |---|---|
 | SmartScreen blocks `BuckwheatTwin.exe` | More info, then Run anyway |
-| The 3D view stays empty | Update the graphics driver. The status line under the view says what went wrong. In the packaged folder, details are in `app_data\app.log` |
+| The 3D view stays empty or shows "3D view problem" | Run the 3D check below. It tries the graphics card, then Windows' software renderer, then Chromium's software renderer, and saves the first that works |
 | "Dataset not found" at start | Check the paths in `config.toml` |
 | Build exact 3D frames is greyed out | Blender was not found. Install Blender, or set its path under `[tools]` in `config.toml` |
 | Build exact 3D frames fails | Blender's messages are in `reports\custom_build.log` |
 | View this day in the 3D twin is greyed out | Enter the sowing date on Overview |
 | Checking the packaged folder | Run `Start-Process .\BuckwheatTwin.exe -ArgumentList "--self-check" -Wait` in that folder, then read `app_data\app.log`; it should end with "self-check passed" |
+
+**The 3D check.** Some computers cannot draw the 3D view with their graphics
+card: an old or missing driver, a graphics card Chromium blocks, Remote
+Desktop or a virtual machine. The application then draws it in software,
+which is slower but works. To find and save the right setting:
+
+- From the project: `python -m buckwheat_twin check3d --apply`
+- In the packaged folder:
+  `Start-Process .\BuckwheatTwin.exe -ArgumentList "--check-3d","--apply" -Wait`,
+  then read `app_data\app.log`
+
+A small window opens for a few seconds for each setting tried. The result is
+saved in `config.toml` as, for example:
+
+```toml
+[viewer]
+rendering = "warp"
+```
+
+Delete those two lines to go back to the graphics card.
