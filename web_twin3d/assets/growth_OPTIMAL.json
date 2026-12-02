@@ -1,0 +1,182 @@
+{
+ "scenario": "OPTIMAL",
+ "days_to_maturity": 50,
+ "states": [
+  {
+   "index": 0,
+   "frame": 1,
+   "day": 0.0,
+   "growth": 0.0,
+   "quality": 0.9892,
+   "stage": "Germination",
+   "environment": "OPTIMAL (pre-onset)",
+   "health": 1.0,
+   "health_state": "HEALTHY"
+  },
+  {
+   "index": 1,
+   "frame": 18,
+   "day": 3.41,
+   "growth": 0.0966,
+   "quality": 0.9892,
+   "stage": "Germination",
+   "environment": "OPTIMAL (pre-onset)",
+   "health": 1.0,
+   "health_state": "HEALTHY"
+  },
+  {
+   "index": 2,
+   "frame": 34,
+   "day": 6.63,
+   "growth": 0.2098,
+   "quality": 0.9892,
+   "stage": "Seedling",
+   "environment": "OPTIMAL (pre-onset)",
+   "health": 1.0,
+   "health_state": "HEALTHY"
+  },
+  {
+   "index": 3,
+   "frame": 51,
+   "day": 10.04,
+   "growth": 0.3396,
+   "quality": 0.9892,
+   "stage": "Seedling",
+   "environment": "OPTIMAL (pre-onset)",
+   "health": 1.0,
+   "health_state": "HEALTHY"
+  },
+  {
+   "index": 4,
+   "frame": 67,
+   "day": 13.25,
+   "growth": 0.4807,
+   "quality": 0.9892,
+   "stage": "Seedling",
+   "environment": "OPTIMAL (pre-onset)",
+   "health": 1.0,
+   "health_state": "HEALTHY"
+  },
+  {
+   "index": 5,
+   "frame": 84,
+   "day": 16.67,
+   "growth": 0.5358,
+   "quality": 0.9892,
+   "stage": "Vegetative Growth",
+   "environment": "OPTIMAL (pre-onset)",
+   "health": 1.0,
+   "health_state": "HEALTHY"
+  },
+  {
+   "index": 6,
+   "frame": 101,
+   "day": 20.08,
+   "growth": 0.5997,
+   "quality": 0.7785,
+   "stage": "Vegetative Growth",
+   "environment": "OPTIMAL",
+   "health": 0.98,
+   "health_state": "HEALTHY"
+  },
+  {
+   "index": 7,
+   "frame": 117,
+   "day": 23.29,
+   "growth": 0.6557,
+   "quality": 0.7785,
+   "stage": "Vegetative Growth",
+   "environment": "OPTIMAL",
+   "health": 0.913,
+   "health_state": "HEALTHY"
+  },
+  {
+   "index": 8,
+   "frame": 134,
+   "day": 26.71,
+   "growth": 0.699,
+   "quality": 0.7785,
+   "stage": "Vegetative Growth",
+   "environment": "OPTIMAL",
+   "health": 0.804,
+   "health_state": "MILD_STRESS"
+  },
+  {
+   "index": 9,
+   "frame": 150,
+   "day": 29.92,
+   "growth": 0.7096,
+   "quality": 0.7785,
+   "stage": "Branching Growth",
+   "environment": "OPTIMAL",
+   "health": 0.719,
+   "health_state": "MILD_STRESS"
+  },
+  {
+   "index": 10,
+   "frame": 167,
+   "day": 33.33,
+   "growth": 0.7425,
+   "quality": 0.7785,
+   "stage": "Branching Growth",
+   "environment": "OPTIMAL",
+   "health": 0.633,
+   "health_state": "MODERATE_STRESS"
+  },
+  {
+   "index": 11,
+   "frame": 184,
+   "day": 36.75,
+   "growth": 0.8001,
+   "quality": 0.7785,
+   "stage": "Branching Growth",
+   "environment": "OPTIMAL",
+   "health": 0.518,
+   "health_state": "MODERATE_STRESS"
+  },
+  {
+   "index": 12,
+   "frame": 200,
+   "day": 39.96,
+   "growth": 0.8358,
+   "quality": 0.7785,
+   "stage": "Branching Growth",
+   "environment": "OPTIMAL",
+   "health": 0.432,
+   "health_state": "SEVERE_STRESS"
+  },
+  {
+   "index": 13,
+   "frame": 217,
+   "day": 43.37,
+   "growth": 0.85,
+   "quality": 0.7785,
+   "stage": "Flowering",
+   "environment": "OPTIMAL",
+   "health": 0.345,
+   "health_state": "SEVERE_STRESS"
+  },
+  {
+   "index": 14,
+   "frame": 233,
+   "day": 46.59,
+   "growth": 0.8627,
+   "quality": 0.7785,
+   "stage": "Flowering",
+   "environment": "OPTIMAL",
+   "health": 0.231,
+   "health_state": "CRITICAL"
+  },
+  {
+   "index": 15,
+   "frame": 250,
+   "day": 50.0,
+   "growth": 0.8844,
+   "quality": 0.7785,
+   "stage": "Flowering",
+   "environment": "OPTIMAL",
+   "health": 0.142,
+   "health_state": "CRITICAL"
+  }
+ ]
+}

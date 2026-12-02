@@ -1,0 +1,89 @@
+"""Scenario Lab: the two ways of asking "what if", side by side.
+
+  What-if from today     the machine-learning growth model starts from the plants
+                         as they are now and runs the days ahead with and
+                         without a change (whatif_page.py)
+  Scenario simulation    the rule-based scenario engine, unchanged: presets,
+                         custom conditions, the recorded greenhouse, stress onset
+                         and recovery, simulated over the whole crop life
+                         (scenario_page.py)
+  3D scenario bed        the bed the scenario engine produces, drawn from the
+                         exported plant libraries, with playback of a scenario
+                         (bed_page.py)
+
+The scenario engine's "Show in 3D" and "Play in 3D" open the 3D scenario bed
+here; the walk-in greenhouse (3D Digital Twin page) follows the growth model.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
+
+from .bed_page import TwinPage as BedPage
+from .crop import CropState
+from .scenario_page import ScenarioPage
+from .session import Session
+from .whatif_page import WhatIfPage
+from .widgets import Segmented
+
+WHATIF, SCENARIO, BED = "whatif", "scenario", "bed"
+
+
+class ScenarioLabPage(QWidget):
+    opened = Signal()           # the 3D scenario bed was asked for: bring this page forward
+    to_twin = Signal(str, dict)  # ("whatif" | "scenario", result) for the walk-in 3D greenhouse
+    def __init__(self, session: Session, crop: CropState, bridge_factory=None, live_feed=None):
+        super().__init__()
+        self.setObjectName("page")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(28, 12, 28, 0)
+        outer.setSpacing(0)
+        row = QHBoxLayout()
+        row.setSpacing(14)
+        self.switch = Segmented([(WHATIF, "What-if from today", "trend"),
+                                 (SCENARIO, "Scenario simulation", "flask"),
+                                 (BED, "3D scenario bed", "box")], WHATIF)
+        self.switch.chosen.connect(self.show_part)
+        row.addWidget(self.switch)
+        row.addStretch(1)
+        outer.addLayout(row)
+
+        self.whatif = WhatIfPage(crop)
+        self.scenarios = ScenarioPage(session)
+        self.bed = BedPage(session, bridge_factory, live_feed)
+        self.stack = QStackedWidget()
+        self.stack.setStyleSheet("QStackedWidget { background: transparent; }")
+        self.parts = {WHATIF: self.whatif, SCENARIO: self.scenarios, BED: self.bed}
+        for page in self.parts.values():
+            page.layout().setContentsMargins(0, 6, 0, 18)
+            self.stack.addWidget(page)
+        outer.addWidget(self.stack, 1)
+
+        self.scenarios.show_in_3d.connect(self._show_in_3d)
+        self.scenarios.play_in_3d.connect(self._play_in_3d)
+        self.scenarios.libraries_changed.connect(self.bed.reload_libraries)
+        self.whatif.show_in_twin.connect(lambda result: self.to_twin.emit("whatif", result))
+        self.scenarios.show_in_twin.connect(lambda result: self.to_twin.emit("scenario", result))
+
+    def show_part(self, key: str) -> None:
+        self.switch.set_current(key)
+        self.stack.setCurrentWidget(self.parts[key])
+
+    def _show_in_3d(self, library_key: str, state_index: int, note: str) -> None:
+        self.bed.show_match(library_key, state_index, note)
+        self.show_part(BED)
+        self.opened.emit()
+
+    def _play_in_3d(self, frames: list) -> None:
+        self.bed.reload_libraries()
+        self.show_part(BED)
+        self.opened.emit()
+        self.bed.play_frames(frames)
+
+    def sowing_changed(self) -> None:
+        self.scenarios.sowing_changed()
+
+    def shut_down(self) -> None:
+        self.scenarios.wait_for_build()
+        self.bed.shut_down()

@@ -1,0 +1,125 @@
+# ==============================
+# Python
+# ==============================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Build and distribution
+build/
+dist/
+wheels/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# ==============================
+# Anaconda / Conda environments
+# ==============================
+.conda/
+conda-bld/
+env/
+venv/
+ENV/
+.venv/
+
+# Ignore exported environment files only if they contain local paths
+# Uncomment if needed:
+# local-environment.yml
+
+# ==============================
+# Jupyter Notebook
+# ==============================
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+*.nbconvert.ipynb
+
+# ==============================
+# Testing and coverage
+# ==============================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+test-results/
+
+# ==============================
+# Type checking and linting
+# ==============================
+.mypy_cache/
+.dmypy.json
+.pyre/
+.ruff_cache/
+
+# ==============================
+# IDEs and editors
+# ==============================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ==============================
+# Operating system files
+# ==============================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==============================
+# Logs and temporary files
+# ==============================
+*.log
+*.tmp
+*.temp
+
+# ==============================
+# Environment variables / secrets
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# Data science / machine learning
+# ==============================
+wandb/
+mlruns/
+lightning_logs/
+outputs/
+checkpoints/
+*.pth
+*.pt
+*.ckpt
+*.h5
+*.hdf5
+*.onnx
+
+# ==============================
+# Large datasets (review before committing)
+# ==============================
+# Uncomment if you want Git to ignore these folders:
+# data/
+# datasets/
+# raw_data/
+# processed_data/
+
+# ==============================
+# Local databases
+# ==============================
+*.sqlite
+*.sqlite3
+*.db
+# ==============================
+# Local only (not for GitHub)
+# ==============================
+app_data/
+dataset/images/
+dataset/side angle images/
+src.zip
+_git_push/

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Buckwheat bed</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  :root { --center: #1c2a23; --edge: #0c1310; --ink: #e8f2ec; --muted: #8fa396; --card: #151d19;
+          --line: rgba(120,200,155,.22); --orange: #f97316; --hover: rgba(60,191,139,.12); }
+  body { background: radial-gradient(ellipse at 50% 40%, var(--center) 0%, var(--edge) 72%);
+         font: 13px Inter, "Segoe UI", system-ui, sans-serif; color: var(--ink); user-select: none; }
+  canvas#scene { display: block; width: 100%; height: 100%; outline: none; }
+  #message { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+             padding: 24px; text-align: center; color: var(--muted); }
+  /* overlays drawn over the scene */
+  #chip { position: absolute; top: 16px; right: 16px; display: inline-flex; gap: 6px; align-items: center;
+          font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; color: var(--orange);
+          background: color-mix(in srgb, var(--orange) 14%, transparent);
+          border: 1px solid color-mix(in srgb, var(--orange) 32%, transparent); }
+  #tools { position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; gap: 2px;
+           padding: 4px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+  #tools button { width: 34px; height: 34px; border: none; border-radius: 8px; background: transparent;
+                  color: var(--muted); display: grid; place-items: center; cursor: pointer; padding: 0; }
+  #tools button:hover { background: var(--hover); color: var(--ink); }
+  #tools button.on { background: var(--hover); color: var(--ink); }
+  #gizmo { position: absolute; left: 10px; bottom: 6px; width: 76px; height: 76px; pointer-events: none; }
+</style>
+<script>
+  // Report files that fail to load and script errors before the 3D code runs,
+  // so the application can say what went wrong instead of waiting.
+  window.addEventListener('error', (event) => {
+    const target = event.target || {};
+    const message = event.message || ('could not load ' + (target.src || target.href || 'a file'));
+    console.log('TWIN:' + JSON.stringify({ type: 'error', message: message }));
+  }, true);
+  setTimeout(() => {
+    if (!window.twin) {
+      console.log('TWIN:' + JSON.stringify({ type: 'error',
+        message: 'the 3D script did not start within 15 seconds' }));
+    }
+  }, 15000);
+</script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js",
+               "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="message"></div>
+<div id="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z"/></svg>Rule-based simulation</div>
+<div id="tools">
+  <button id="zoomIn" title="Zoom in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zoomOut" title="Zoom out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+  <button id="pan" title="Drag to move the view (on) or to turn it (off)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg></button>
+  <button id="home" title="Back to the starting view"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.7 2.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+</div>
+<canvas id="gizmo" width="152" height="152"></canvas>
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>
+

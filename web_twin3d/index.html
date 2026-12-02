@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buckwheat Twin 3D</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/build/three.module.min.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- top-left: title + live connection chip -->
+<div id="hud-title" class="hud">
+  <div class="brand"><span class="dot"></span>Buckwheat Twin <b>3D</b></div>
+  <div id="conn" class="chip chip-idle" title="Live sensor connection (N for details)">
+    <span class="led"></span><span id="conn-text">Connecting…</span>
+  </div>
+</div>
+
+<!-- top-right: growth panel -->
+<div id="hud-growth" class="hud panel">
+  <div class="row between"><span class="kicker">Plant growth</span><span id="g-mode" class="tag">SIMULATION</span></div>
+  <div class="big"><span id="g-day">Day 0</span><span class="of" id="g-of">/ 50</span></div>
+  <div id="g-stage" class="stage">Germination</div>
+  <div class="bar"><div id="g-bar"></div><div id="g-ticks"></div></div>
+  <div class="row between small"><span id="g-health">Health –</span><span id="g-scn">OPTIMAL</span></div>
+  <div class="row small dim" id="g-env"></div>
+</div>
+
+<!-- bottom-left (inside the desktop application): yield prediction -->
+<div id="hud-yield" class="hud panel hidden">
+  <div class="row between"><span class="kicker">Yield prediction</span><span id="y-tag" class="tag">TODAY</span></div>
+  <div id="y-title" class="small dim" style="margin-top:4px">Seed yield</div>
+  <div class="big" id="y-big">– g</div>
+  <div class="small dim" id="y-sub"></div>
+  <div id="y-bars" style="margin:8px 0 6px"></div>
+  <div class="small" id="y-why"></div>
+</div>
+
+<!-- top-centre: time of day + grow light -->
+<div id="hud-clock" class="hud panel clock">
+  <div class="row between"><span class="kicker"><span id="c-icon">☀</span> Time of day</span><span id="c-speed" class="tag">real time</span></div>
+  <div class="row between"><span class="big" id="c-time">--:--</span><span id="c-part" class="part">–</span></div>
+  <div class="small dim" id="c-sun"></div>
+  <div class="lamp" id="c-light">Grow light OFF</div>
+  <div class="lamp fan" id="c-fans">Exhaust fans –</div>
+</div>
+
+<!-- bottom: interaction prompt + toast -->
+<div id="prompt" class="hud prompt hidden"></div>
+<div id="toast" class="hud toast hidden"></div>
+<div id="crosshair" class="hud"></div>
+<div id="keys-mini" class="hud">H help · V cards · B board · N node · F inspect · , . day speed · J light</div>
+
+<!-- start / pause overlay -->
+<div id="overlay" class="overlay">
+  <div class="card-lg">
+    <div class="kicker">AI-Based Digital Twin for Sustainable Crop Growth</div>
+    <h1>Walk-in Greenhouse Twin</h1>
+    <p id="load-text">Loading the greenhouse…</p>
+    <div class="progress"><div id="load-bar"></div></div>
+    <div class="row gap center">
+      <button id="enter" class="btn primary" disabled>Click to walk in</button>
+      <button id="enter-vr" class="btn" disabled title="Side-by-side view for a phone in a Gear VR / cardboard headset">Phone VR (Gear VR)</button>
+    </div>
+    <div class="keys-grid">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>C</kbd> crouch</div>
+      <div><kbd>E</kbd> open / close the door · <kbd>F</kbd> / click inspect a sensor</div>
+      <div><kbd>G</kbd> grow one cycle · <kbd>R</kbd> reset · <kbd>[</kbd> <kbd>]</kbd> step · <kbd>L</kbd> today's stage</div>
+      <div><kbd>V</kbd> value cards · <kbd>1</kbd>–<kbd>8</kbd> card groups · <kbd>B</kbd> sensor board · <kbd>N</kbd> node</div>
+      <div><kbd>,</kbd> <kbd>.</kbd> day speed · <kbd>U</kbd> jump to sunrise / noon / sunset / night · <kbd>J</kbd> grow light</div>
+      <div><kbd>H</kbd> all keys · <kbd>Esc</kbd> free the mouse</div>
+    </div>
+  </div>
+</div>
+
+<!-- Phone VR setup (Gear VR or any phone headset) -->
+<div id="vrsetup" class="overlay hidden">
+  <div class="card-lg">
+    <div class="row between"><h2>Phone VR · Gear VR</h2><button class="btn" data-close="vrsetup">Back</button></div>
+    <p id="vr-secure" class="small"></p>
+    <ol class="small vrsteps">
+      <li>Press <b>Start Phone VR</b>, then put the phone in the headset (screen towards the lenses, USB-C side as the headset expects).</li>
+      <li>Turn your head to look around. The dot in the middle is your pointer.</li>
+      <li>Keep the dot on something for a moment (the ring fills up):
+        <b>floor</b> (look down) = walk, steer with your head, look up to stop · <b>sensor</b> = details + 60-min chart · <b>plants</b> = grow one cycle · <b>door</b> = open / close.</li>
+      <li>Look down a little to read the time, grow light, fans and growth panel. Look <b>up</b> for VR settings (sharpness, lens fit).</li>
+      <li>To leave: take the phone out and hold a finger on the screen for one second (or swipe back).</li>
+    </ol>
+    <div class="vrgrid">
+      <label>Phone<select id="vr-phone"><option value="a50">Samsung Galaxy A50 (6.4″)</option><option value="a15">Samsung Galaxy A15 (6.5″)</option>
+        <option value="redmi14">Redmi Note 14 (6.67″)</option><option value="redmiA1">Redmi A1+ / A1 (6.52″)</option><option value="custom">Other phone</option></select>
+        <span class="dim" id="vr-phone-detected"></span></label>
+      <label>Screen width (mm)<input id="vr-screenW" type="number" min="100" max="200" step="1"><span class="dim">long side of the lit screen</span></label>
+      <label>Your eye distance (mm)<input id="vr-ipd" type="number" min="50" max="75" step="1"><span class="dim">most adults 60–66</span></label>
+      <label>Lens distance (mm)<input id="vr-lensSep" type="number" min="50" max="75" step="1"><span class="dim">Gear VR ≈ 62</span></label>
+      <label>Field of view <span id="vr-fov-v" class="dim"></span><input id="vr-fov" type="range" min="60" max="110" step="1"></label>
+      <label>Lens correction<select id="vr-dist"><option value="gear">Gear VR (normal)</option><option value="light">Light</option>
+        <option value="strong">Strong</option><option value="off">Off</option><option value="custom" id="vr-dist-custom">Custom</option></select></label>
+      <label>Picture<select id="vr-res"><option value="auto">Auto – sharpest that stays smooth</option><option value="0.6">Fast</option>
+        <option value="0.85">Balanced</option><option value="1.1">Sharp</option><option value="1.4">Very sharp (slow)</option></select></label>
+      <label class="chk"><input id="vr-gaze" type="checkbox"> Walk by looking down at the floor</label>
+      <label class="chk"><input id="vr-msaa" type="checkbox"> Smooth edges (turn off if it stutters)</label>
+    </div>
+    <div class="vrctl">
+      <div><b>Gear VR controller</b> <span class="dim small">(optional)</span><br>
+        <span class="small dim">Hold its <b>Home</b> button until the light flashes red / green / blue, then press Connect and pick
+        “Gear VR Controller”. Needs Chrome on an https page (Tailscale address).</span></div>
+      <div class="row gap"><button class="btn" id="vr-ctl">Connect controller</button><span id="vr-ctl-status" class="small dim">Not connected</span></div>
+      <label class="chk small"><input id="vr-invert" type="checkbox"> Swap forward / back on the touchpad</label>
+    </div>
+    <p class="small dim">Blurry or double? Inside the headset <b>look up</b>: a settings panel lets you change screen width, lens
+      distance, lens correction and picture quality with the dot, and you see the result straight away. Turn the headset's focus wheel too.
+      A Bluetooth gamepad also works: left stick walk, right stick turn, A = act on the dot, Start = re-centre.</p>
+    <div class="row gap"><button class="btn primary" id="vr-start">Start Phone VR</button><button class="btn" id="vr-reset">Defaults</button></div>
+  </div>
+</div>
+
+<!-- help overlay -->
+<div id="help" class="overlay hidden">
+  <div class="card-lg wide">
+    <div class="row between"><h2>Keys and features</h2><button class="btn" data-close="help">Close (H)</button></div>
+    <div class="cols">
+      <div>
+        <h3>Moving</h3>
+        <table class="keys">
+          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</td><td>walk (walls, door, table and basin block you; you stay on the floor)</td></tr>
+          <tr><td><kbd>Mouse</kbd></td><td>look around (click the view first)</td></tr>
+          <tr><td><kbd>Shift</kbd></td><td>run</td></tr>
+          <tr><td><kbd>C</kbd></td><td>crouch to plant height (press again to stand)</td></tr>
+          <tr><td><kbd>E</kbd></td><td>open / close the door (stand near it)</td></tr>
+          <tr><td><kbd>I</kbd> / <kbd>O</kbd></td><td>jump inside / outside the greenhouse</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>free the mouse pointer</td></tr>
+        </table>
+        <h3>Plant growth</h3>
+        <table class="keys">
+          <tr><td><kbd>G</kbd></td><td>play one full growth cycle (day 0 → 50); again to pause / resume</td></tr>
+          <tr><td>walk up</td><td>the cycle also starts by itself when you reach the basin (<kbd>T</kbd> turns this on/off)</td></tr>
+          <tr><td><kbd>R</kbd></td><td>reset to day 0</td></tr>
+          <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>one growth state back / forward</td></tr>
+          <tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>slower / faster cycle</td></tr>
+          <tr><td><kbd>L</kbd></td><td>show today's stage (days since the sowing date saved in the desktop app)</td></tr>
+          <tr><td><kbd>K</kbd></td><td>switch scenario: OPTIMAL ↔ COMBINED_STRESS</td></tr>
+        </table>
+        <h3>Day and night</h3>
+        <table class="keys">
+          <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>slower / faster day: real time → 1 day = 24 min → 4 min → 1 min → 20 s</td></tr>
+          <tr><td><kbd>Y</kbd></td><td>pause / resume the clock</td></tr>
+          <tr><td><kbd>U</kbd></td><td>jump to the next sunrise, noon, sunset or night</td></tr>
+          <tr><td><kbd>X</kbd></td><td>back to the real time of day</td></tr>
+          <tr><td><kbd>J</kbd></td><td>grow light: AUTO (follows the Pi when it reports the light, otherwise on at sunset / off at sunrise) → ON → OFF</td></tr>
+        </table>
+      </div>
+      <div>
+        <h3>Live sensor values</h3>
+        <table class="keys">
+          <tr><td><kbd>V</kbd></td><td>all value cards on / off</td></tr>
+          <tr><td><kbd>1</kbd></td><td>air temperature + humidity (SHT45)</td></tr>
+          <tr><td><kbd>2</kbd></td><td>CO₂ (MH-Z19C)</td></tr>
+          <tr><td><kbd>3</kbd></td><td>light / PAR (SEM228P)</td></tr>
+          <tr><td><kbd>4</kbd></td><td>soil temperature 1 + 2 (DS18B20)</td></tr>
+          <tr><td><kbd>5</kbd></td><td>soil moisture 1 + 2 (SEN0308)</td></tr>
+          <tr><td><kbd>6</kbd></td><td>N, P, K (7-in-1 probe)</td></tr>
+          <tr><td><kbd>7</kbd></td><td>pH + EC (7-in-1 probe)</td></tr>
+          <tr><td><kbd>8</kbd></td><td>exhaust fans + grow light cards (ON / OFF from the Pi)</td></tr>
+          <tr><td><kbd>B</kbd></td><td>sensor board: every value in one floating panel</td></tr>
+          <tr><td><kbd>F</kbd> / click</td><td>inspect the sensor in the crosshair: details + last 60 min chart</td></tr>
+          <tr><td><kbd>N</kbd></td><td>node panel: Pi connection, last update, sign in / out, refresh</td></tr>
+          <tr><td><kbd>M</kbd></td><td>fans: follow the Pi (LIVE) → always ON → always OFF</td></tr>
+          <tr><td><kbd>H</kbd></td><td>this help</td></tr>
+        </table>
+        <p class="dim small">Card colours: <span class="st st-live">LIVE</span> fresh value ·
+          <span class="st st-delayed">DELAYED</span> older than 3 readings ·
+          <span class="st st-alert">ALERT</span> outside your config.toml threshold ·
+          <span class="st st-nodata">NO DATA</span> not sent by the Pi.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- node / connection panel -->
+<div id="node" class="hud panel node hidden">
+  <div class="row between"><span class="kicker">Node 1 · Raspberry Pi gateway</span><button class="x" data-close="node">×</button></div>
+  <table class="kv">
+    <tr><td>Dashboard</td><td id="n-host">–</td></tr>
+    <tr><td>Status</td><td id="n-state">–</td></tr>
+    <tr><td>Last reading</td><td id="n-time">–</td></tr>
+    <tr><td>Read every</td><td id="n-int">–</td></tr>
+    <tr><td>Sign-in</td><td id="n-src">–</td></tr>
+  </table>
+  <div id="n-msg" class="small dim"></div>
+  <div class="row gap">
+    <button class="btn" id="n-refresh">Refresh now</button>
+    <button class="btn" id="n-signin">Sign in…</button>
+    <button class="btn" id="n-signout">Sign out</button>
+  </div>
+</div>
+
+<!-- sign-in (only when no sign-in is stored in .env) -->
+<div id="signin" class="overlay hidden">
+  <form class="card-lg narrow" id="signin-form" autocomplete="off">
+    <h2>Sign in to the greenhouse dashboard</h2>
+    <p class="small dim">No sign-in is stored in the project's .env file. What you type is sent only to the
+      local twin server on this computer, used for this session and never saved — the same rule as the
+      desktop app. To connect automatically, put GREENHOUSE_USERNAME and GREENHOUSE_PASSWORD in .env.</p>
+    <label>Username<input id="si-user" autocomplete="off"></label>
+    <label>Password<input id="si-pass" type="password" autocomplete="off"></label>
+    <div id="si-msg" class="small warn"></div>
+    <div class="row gap"><button class="btn primary" type="submit">Sign in</button>
+      <button class="btn" type="button" data-close="signin">Cancel</button></div>
+  </form>
+</div>
+
+<!-- inspect panel (F) -->
+<div id="inspect" class="hud panel inspect hidden">
+  <div class="row between"><span class="kicker" id="i-dev">–</span><button class="x" data-close="inspect">×</button></div>
+  <h2 id="i-title">–</h2>
+  <div id="i-values" class="ivals"></div>
+  <canvas id="i-chart" width="560" height="220"></canvas>
+  <div class="small dim" id="i-note"></div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

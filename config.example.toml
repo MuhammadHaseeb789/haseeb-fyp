@@ -1,0 +1,44 @@
+# Copy this file to config.toml and edit it to use different folders.
+# Relative paths are taken from the project root. Absolute paths also work,
+# for example: sensor_root = "E:/greenhouse_run2/data"
+
+[paths]
+sensor_root = "dataset/data"
+image_root = "dataset/images"
+side_image_root = "dataset/side angle images"
+plant_library = "assets/exported"
+app_data = "app_data"
+
+# Optional. Blender is used only to build exact 3D frames for a custom
+# scenario. If this is left out, the application looks in the usual
+# installation folder. Everything else works without Blender.
+# [tools]
+# blender = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe"
+
+# Optional. How the 3D view is drawn: "auto" (the graphics card, the default),
+# "warp" (Windows' software renderer) or "software". If the 3D view does not
+# start on a computer, run:  python -m buckwheat_twin check3d --apply
+# [viewer]
+# rendering = "auto"
+
+# Optional. The greenhouse Raspberry Pi dashboard read by the Live sensors page,
+# and how often it is read. The username and password are typed in the
+# application each time and are never stored here.
+# [live]
+# url = "https://greenhouse-pi.tail395a1c.ts.net"
+# interval_seconds = 5
+
+# Optional. Ranges to watch on the Live Monitoring page. A live reading outside
+# its range is flagged. Use the sensor names the Pi sends; "" means no limit on
+# that side. None are set by default: choose them for your crop and rig.
+# [thresholds]
+# airTemperature = [15, 32]
+# humidity = ["", 90]
+
+# Optional. Set to false to turn off interface animations. By default they
+# follow Windows' "Animation effects" setting.
+# [ui]
+# animations = true
+# The layout is designed for a 1920 x 1080 screen and is drawn 1:1 by default.
+# Set scaling = "windows" to follow Windows' display scaling instead (larger).
+# scaling = "design"

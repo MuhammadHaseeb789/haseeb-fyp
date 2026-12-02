@@ -1,0 +1,18 @@
+{
+ "description": "parameters of analysis/yield_model.py (editable in the app)",
+ "plants": 45,
+ "top_visibility": 0.6,
+ "side_overlap": 1.6,
+ "flowers_per_cluster_day": 2.0,
+ "seed_set": 0.2,
+ "seed_set_low": 0.1,
+ "seed_set_high": 0.3,
+ "tkw_g": 29.0,
+ "fade_per_day": 0.94,
+ "midday": [
+  9,
+  16
+ ],
+ "heat_factor": "seed set x (1 - 0.03 x (top temperature - 30 C)), at least 0.55",
+ "harvest_thermal_age_c_day": 1250.0
+}

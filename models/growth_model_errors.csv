@@ -1,0 +1,4 @@
+measurement,unit,holdout_days,holdout_mae,training_days,file
+Plant height,in,18 Nov - 27 Nov,0.3186,53,growth/growth_height.joblib
+Leaves per plant,count,18 Nov - 27 Nov,0.2094,53,growth/growth_leaves.joblib
+Branches per plant,count,18 Nov - 27 Nov,0.1698,53,growth/growth_branches.joblib

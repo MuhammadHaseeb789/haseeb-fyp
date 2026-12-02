@@ -1,0 +1,22 @@
+{
+ "description": "settings of analysis/flowers.py",
+ "work_width_px": 960,
+ "top_camera": {
+  "green": "excess green > 0.07, hue 42-128 (PIL scale), saturation > 55",
+  "white": "saturation < 60, value >= max(170, 97th percentile - 25)",
+  "blob_area_px": [
+   6,
+   900
+  ],
+  "max_aspect": 4.5,
+  "min_fill": 0.25,
+  "bed": "basin rim circle (RANSAC) x 1.8",
+  "merge_px": 7
+ },
+ "side_photos": {
+  "floret_sigma_px": 1.3,
+  "floret_strength": 50.0,
+  "florets_per_cluster": 4,
+  "merge_px": 9
+ }
+}
