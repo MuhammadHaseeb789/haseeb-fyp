@@ -186,7 +186,7 @@ class SoftShadow(QGraphicsEffect):
 
     def __init__(self, parent=None, distance: int = 7, blur: int = 16, radius: float = 22):
         super().__init__(parent)
-        self.distance, self.blur, self.radius = max(4, distance + 3), max(14, blur + 8), radius
+        self.distance, self.blur, self.radius = 4, 12, radius
 
     def boundingRectFor(self, rect: QRectF) -> QRectF:
         pad = self.distance + self.blur
@@ -439,13 +439,14 @@ class Ring(QWidget):
     def __init__(self, size: int = 86, stroke: int = 9):
         super().__init__()
         self._size, self._stroke = size, stroke
-        self.share, self.colour_name, self.text = 0.0, "amber", ""
+        self.share, self.colour_name, self.text, self.subtext = 0.0, "amber", "", ""
         self.setFixedSize(size, size)
         theme.notifier().changed.connect(self.update)
 
-    def set_value(self, share: float, colour: str, text: str | None = None) -> None:
+    def set_value(self, share: float, colour: str, text: str | None = None, subtext: str = "") -> None:
         self.share, self.colour_name = max(0.0, min(share, 1.0)), colour
         self.text = f"{share:.0%}" if text is None else text
+        self.subtext = subtext
         self.update()
 
     def paintEvent(self, event) -> None:
@@ -463,11 +464,22 @@ class Ring(QWidget):
         painter.setPen(arc)
         painter.drawArc(rect, 90 * 16, int(-360 * 16 * self.share))
         font = QFont(theme.FONT_FAMILY)
-        font.setPixelSize(max(11, int(self._size / 4.4)))
+        font.setPixelSize(max(11, int(self._size / (5.6 if self.subtext and len(self.text) > 4 else 4.4))))
         font.setWeight(QFont.Weight.Bold)
         painter.setFont(font)
         painter.setPen(theme.qcolor(p.tx))
-        painter.drawText(QRectF(0, 0, self._size, self._size), Qt.AlignmentFlag.AlignCenter, self.text)
+        if not self.subtext:
+            painter.drawText(QRectF(0, 0, self._size, self._size), Qt.AlignmentFlag.AlignCenter, self.text)
+            return
+        painter.drawText(QRectF(0, 0, self._size, self._size * 0.56), Qt.AlignmentFlag.AlignHCenter
+                         | Qt.AlignmentFlag.AlignBottom, self.text)
+        small = QFont(theme.FONT_FAMILY)
+        small.setPixelSize(max(10, int(self._size / 9.5)))
+        small.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(small)
+        painter.setPen(theme.qcolor(p.mu))
+        painter.drawText(QRectF(0, self._size * 0.58, self._size, self._size * 0.3),
+                         Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, self.subtext)
 
 
 class StatusDot(QWidget):
@@ -625,17 +637,23 @@ class MetricCard(Card):
     the application opened, and a footer with the reading time and the recorded range."""
 
     def __init__(self, title: str, unit: str, icon_name: str, colour: str, tooltip: str = "",
-                 compact: bool = False):
-        """compact: a smaller tile without the sparkline (soil readings)."""
-        super().__init__()
-        self.setMinimumWidth(170 if compact else 190)
+                 compact: bool = False, mini: bool = False):
+        """compact: a smaller card with the name and value only (soil readings);
+        mini: the same as a soft inset tile inside another card (soil chemistry)."""
+        super().__init__(shadow=not mini)
+        compact = compact or mini
+        self.compact = compact
+        if mini:
+            self.setObjectName("inset")
+        self.setMinimumWidth(140 if compact else 190)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 14 if compact else 16, 18, 10 if compact else 12)
+        layout.setContentsMargins(*((16, 12, 16, 12) if compact else (18, 16, 18, 12)))
         layout.setSpacing(4 if compact else 6)
         top = QHBoxLayout()
         top.setSpacing(10)
-        self.badge = Badge(icon_name, colour, size=30 if compact else 36)
+        self.badge = Badge(icon_name, colour, size=36)
         top.addWidget(self.badge)
+        self.badge.setVisible(not compact)
         self.title = label(re.sub(r"\bPH\b", "pH", title.upper()), "metricLabel")
         if tooltip:
             self.title.setToolTip(tooltip)
@@ -668,6 +686,10 @@ class MetricCard(Card):
         self.context = label("", "faint")
         foot.addWidget(self.context)
         layout.addLayout(foot)
+        for widget in (self.time_dot, self.time, self.context):
+            widget.setVisible(not compact)
+        if compact:
+            self.setToolTip(tooltip)
 
     def set_value(self, text: str, muted: bool) -> None:
         self.value.setText(text)
@@ -754,11 +776,39 @@ class FlowGrid(QWidget):
                 index += 1
             else:
                 self._grid.addWidget(widget, 999, 0)
+        self.updateGeometry()
 
     def minimumSizeHint(self) -> QSize:
         """Narrow enough for one column: the grid wraps instead of forcing the page wider."""
         widest = max((w.minimumSizeHint().width() for w in self._items), default=0)
-        return QSize(widest, self._grid.minimumSize().height())
+        height = self.heightForWidth(self.width()) if self.width() > 0 else self._grid.minimumSize().height()
+        return QSize(widest, max(height, self._grid.minimumSize().height()))
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSizeHint()
+
+    def heightForWidth(self, width: int) -> int:
+        """The grid's height at this width: the cards wrapped into the columns that fit,
+        each row as tall as its tallest card (wrapped text included)."""
+        fits = max(1, (width + self._spacing) // (self._min_width + self._spacing))
+        columns = next((c for c in self._allowed if c <= fits), self._allowed[-1])
+        shown = [w for w in self._items
+                 if not (w.isHidden() and w.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide))]
+        if not shown:
+            return 0
+        column_width = max(1, (width - self._spacing * (columns - 1)) // columns)
+        total, rows = 0, 0
+        for start in range(0, len(shown), columns):
+            row = shown[start:start + columns]
+            heights = []
+            for item in row:
+                if item.hasHeightForWidth():
+                    heights.append(max(item.heightForWidth(column_width), item.minimumSizeHint().height()))
+                else:
+                    heights.append(item.minimumSizeHint().height())
+            total += max(heights)
+            rows += 1
+        return total + self._spacing * (rows - 1)
 
     def relayout(self) -> None:
         """Call after showing or hiding cards so the rest close up."""
@@ -769,4 +819,61 @@ class FlowGrid(QWidget):
         width = event.size().width()
         fits = max(1, (width + self._spacing) // (self._min_width + self._spacing))
         self._place(next((c for c in self._allowed if c <= fits), self._allowed[-1]))
+        height = self.heightForWidth(width)
+        if height != getattr(self, "_last_height", None):       # wrapped text changed the rows' height
+            self._last_height = height
+            QTimer.singleShot(0, self.updateGeometry)
 
+
+class PageScroll(QScrollArea):
+    """Holds a page so that it scrolls up and down instead of being squeezed when the
+    window is smaller than the page's content. The page always gets the full width
+    first (so pages that rearrange themselves when narrow can do so); only when it
+    still cannot fit does a sideways scroll bar appear."""
+
+    def __init__(self, page: QWidget):
+        super().__init__()
+        self.page = page
+        self.setObjectName("pageScroll")
+        self.setWidgetResizable(False)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.viewport().setAutoFillBackground(False)
+        from PySide6.QtWidgets import QLayout
+        page.layout().setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
+        self.setWidget(page)
+        page.installEventFilter(self)
+        self._fitting = False
+
+    def eventFilter(self, watched, event) -> bool:
+        from PySide6.QtCore import QEvent
+        if watched is self.page and event.type() == QEvent.Type.LayoutRequest:
+            QTimer.singleShot(0, self._fit)
+        return super().eventFilter(watched, event)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        if self._fitting:
+            return
+        self._fitting = True
+        try:
+            view = self.viewport().size()
+            width = view.width()
+            layout = self.page.layout()
+            old = self.page.size()
+            self.page.resize(width, max(self.page.height(), 1))
+            from PySide6.QtGui import QResizeEvent
+            QApplication.sendEvent(self.page, QResizeEvent(self.page.size(), old))   # it may rearrange itself
+            layout.invalidate()
+            layout.activate()
+            width = max(view.width(), self.page.minimumSizeHint().width())
+            if layout.hasHeightForWidth():
+                height = layout.totalHeightForWidth(width)
+            else:
+                height = self.page.minimumSizeHint().height()
+            self.page.resize(width, max(view.height(), height))
+        finally:
+            self._fitting = False

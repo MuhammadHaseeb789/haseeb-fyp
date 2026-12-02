@@ -167,7 +167,7 @@ class WhatIf:
     temperature: float = 0.0       # °C added to the air temperature
     humidity: float = 0.0          # % RH added
     light: float = 0.0             # share added to daylight, e.g. 0.2 = +20 %
-    lamp_hours: float = 0.0        # extra grow-light hours per day
+    lamp_hours: float = 0.0        # grow-light hours per day added (negative: fewer than now)
     lamp_par: float = 150.0        # µmol/m²/s the grow light gives at the canopy
     watering: float = 0.0          # soil moisture change in raw counts (negative = wetter)
 
@@ -214,7 +214,7 @@ def apply_what_if(weather: pd.DataFrame, change: WhatIf) -> pd.DataFrame:
     out["vpd_day"] = out["vpd_day"] * ratio
     out["vpd_mean"] = out["vpd_mean"] * ratio
     out["gdd"] = (out["gdd"] + change.temperature).clip(lower=0, upper=science.T_UPPER - science.T_BASE)
-    out["dli"] = out["dli"] * (1 + change.light) + change.lamp_hours * change.lamp_par * 3600 / 1e6
+    out["dli"] = (out["dli"] * (1 + change.light) + change.lamp_hours * change.lamp_par * 3600 / 1e6).clip(lower=0)
     out["soil_moisture"] = (out["soil_moisture"] + change.watering).clip(lower=0)
     return out
 

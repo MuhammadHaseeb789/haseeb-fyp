@@ -195,10 +195,11 @@ def test_forecasts_page_draws_the_next_24_hours(tmp_path):
     page = ForecastPage(FakeSession())
     assert page.tabs.tabText(0) == "Outlook" and not page.horizon_box.isEnabled()
     card = page.outlook_cards["air_temp"]
-    assert card.rows.count() == 2                       # the 1 h and 3 h forecasts
-    texts = [w.text() for w in card.findChildren(QLabel)]
-    assert "In 1 h" in texts and "In 3 h" in texts and "00:45" in texts   # from 12 Jan 23:45
-    assert "24 h before and after 12 Jan 23:45" in page.forward_title.text()
+    assert len(card.rows_data) == 2                     # the 1 h and 3 h forecasts
+    assert "In 1 h" in card.ahead.text() and "In 3 h" in card.ahead.text()
+    assert "(00:45)" in card.ahead.toolTip()            # from 12 Jan 23:45
+    assert len(card.plot.getPlotItem().listDataItems()) >= 2       # recorded day and typical day drawn
+    assert "12 Jan 2030, 23:45" in page.update_note.text()
     accuracy = page.accuracy.set_index("measurement")
     assert accuracy.loc["Air temperature", "e1"].startswith("±")
     page.tabs.setCurrentIndex(1)

@@ -278,6 +278,38 @@ class CropState(QObject):
 
     # ---- helpers for pages ---------------------------------------------------------
 
+    def today_summary(self) -> dict:
+        """Today's crop in a few numbers for the overview cards: day after sowing,
+        stage, plant size, thermal age, light, VPD and the expected harvest."""
+        today = pd.Timestamp.now().normalize()
+        out = {"today": today, "sown": self.session.sowing_date, "day": None, "stage": "",
+               "height": None, "leaves": None, "branches": None, "gdd": None, "gdd_rate": None,
+               "dli": None, "dli_week": None, "harvest": None, "grams": None, "low": None, "high": None}
+        sown = self.session.sowing_date
+        if sown is not None:
+            out["day"] = (today - sown).days
+        outlook = self.outlook
+        if outlook is not None:
+            state = outlook.state_on(today)
+            if state is not None:
+                out.update(height=float(state["height"]), leaves=float(state["leaves"]),
+                           branches=float(state["branches"]))
+        days = self.conditions
+        if days is not None and not days.empty:
+            past = days[days.index <= today]
+            if not past.empty:
+                out["gdd"] = float(past["cum_gdd"].iloc[-1])
+                out["gdd_rate"] = float(past["gdd"].tail(7).mean())
+                out["stage"] = science.crop_stage(out["gdd"])
+                recorded = past[past["readings"] > 0] if "readings" in past else past
+                last = recorded if not recorded.empty else past
+                out["dli"] = float(last["dli"].iloc[-1])
+                out["dli_week"] = float(last["dli"].tail(7).mean())
+        est = self.estimate
+        if est is not None:
+            out.update(harvest=est.harvest_day, grams=est.grams, low=est.grams_low, high=est.grams_high)
+        return out
+
     def stage_on(self, day: pd.Timestamp) -> str:
         if self.conditions.empty or day not in self.conditions.index:
             return ""

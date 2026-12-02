@@ -257,3 +257,10 @@ body.embed kbd { color: var(--cyan); background: var(--soft); border: none; }
 body.embed .st-nodata { color: var(--dim); background: var(--soft); }
 body.embed .st-delayed { color: #ffffff; background: var(--amber); }
 body.embed .st-alert { color: #ffffff; background: var(--red); }
+body.embed .vcard { min-width: 0; padding: 6px 10px 6px; }
+body.embed .vcard .l { display: none; }
+body.embed .vcard .k { display: none; }
+body.embed .vcard .v { font-size: 18px; }
+body.embed .vcard .st { font-size: 0; width: 8px; height: 8px; padding: 0; border-radius: 50%; margin-left: 6px;
+  display: inline-block; vertical-align: middle; }
+body.embed .vcard .st.st-nodata { background: var(--grey); }

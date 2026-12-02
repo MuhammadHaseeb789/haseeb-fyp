@@ -25,7 +25,7 @@ from .crop import CropState
 from .scenario_page import ScenarioPage
 from .session import Session
 from .whatif_page import WhatIfPage
-from .widgets import Segmented
+from .widgets import PageScroll, Segmented
 
 WHATIF, SCENARIO, BED = "whatif", "scenario", "bed"
 
@@ -37,7 +37,7 @@ class ScenarioLabPage(QWidget):
         super().__init__()
         self.setObjectName("page")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(30, 0, 30, 0)
+        outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         # the three parts are chosen in a segmented control floating at the top right,
         # level with the page title
@@ -53,9 +53,12 @@ class ScenarioLabPage(QWidget):
         self.stack = QStackedWidget()
         self.stack.setStyleSheet("QStackedWidget { background: transparent; }")
         self.parts = {WHATIF: self.whatif, SCENARIO: self.scenarios, BED: self.bed}
-        for page in self.parts.values():
-            page.layout().setContentsMargins(0, 26, 0, 24)
-            self.stack.addWidget(page)
+        self.holders = {}
+        for key, page in self.parts.items():
+            page.layout().setContentsMargins(30, 26, 30, 24)
+            holder = page if key == BED else PageScroll(page)       # the 3D bed fills the window
+            self.holders[key] = holder
+            self.stack.addWidget(holder)
         outer.addWidget(self.stack, 1)
 
         self.scenarios.show_in_3d.connect(self._show_in_3d)
@@ -72,7 +75,7 @@ class ScenarioLabPage(QWidget):
 
     def show_part(self, key: str) -> None:
         self.switch.set_current(key)
-        self.stack.setCurrentWidget(self.parts[key])
+        self.stack.setCurrentWidget(self.holders[key])
 
     def _show_in_3d(self, library_key: str, state_index: int, note: str) -> None:
         self.bed.show_match(library_key, state_index, note)

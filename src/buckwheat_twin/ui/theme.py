@@ -82,16 +82,16 @@ class Palette:
     scene_center: str      # 3D view: a radial gradient from centre to edge
     scene_edge: str
     shadow: bool           # cards get a soft drop shadow
-    window: str = "rgba(255,255,255,.40)"        # the large frosted window behind the page
-    window_edge: str = "rgba(255,255,255,.75)"
-    card_bg: str = "rgba(255,255,255,.80)"       # cards: near-solid frosted glass
-    card_edge: str = "rgba(255,255,255,.95)"
-    floating: str = "rgba(255,255,255,.74)"      # navigation capsule, status bar
-    float_edge: str = "rgba(255,255,255,.92)"
-    shade: str = "rgba(20,45,55,.10)"            # drop shadows
-    neutral: str = "rgba(14,33,40,.05)"          # tags and quiet button backgrounds
-    control: str = "rgba(255,255,255,.88)"       # buttons and inputs
-    control_edge: str = "rgba(255,255,255,1)"
+    window: str = "rgba(240,247,246,.30)"        # the large frosted window behind the page
+    window_edge: str = "rgba(255,255,255,.70)"
+    card_bg: str = "rgba(244,250,249,.56)"       # cards: frosted glass, the backdrop's tint shows through
+    card_edge: str = "rgba(255,255,255,.80)"
+    floating: str = "rgba(244,250,249,.58)"      # navigation capsule
+    float_edge: str = "rgba(255,255,255,.82)"
+    shade: str = "rgba(20,45,55,.09)"            # drop shadows
+    neutral: str = "rgba(14,33,40,.06)"          # tags and quiet button backgrounds
+    control: str = "rgba(255,255,255,.55)"       # buttons and inputs
+    control_edge: str = "rgba(255,255,255,.85)"
 
     # ---- names used by older code ------------------------------------------------
     @property
@@ -166,15 +166,15 @@ PALETTES = {
         neutral="rgba(255,255,255,.07)", control="rgba(255,255,255,.06)", control_edge="rgba(255,255,255,.11)"),
     LIGHT: Palette(
         name=LIGHT, bg="#e6ecec", bg_glow="rgba(29,122,111,.05)", side="#ffffff",
-        card_top="rgba(255,255,255,.80)", card_bottom="rgba(255,255,255,.80)", card="#f7f9f9",
-        sunk="#eef2f3", input="#ffffff", line="rgba(14,33,40,.08)", line2="rgba(14,33,40,.15)",
+        card_top="rgba(244,250,249,.56)", card_bottom="rgba(244,250,249,.56)", card="#eef4f3",
+        sunk="rgba(255,255,255,.42)", input="#ffffff", line="rgba(14,33,40,.08)", line2="rgba(14,33,40,.15)",
         tx="#0e2128", tx2="#2f454d", mu="#56696f", mu2="#7d8e93", accent="#1d7a6f",
         accent2="#176a60", accent_deep="#15584f", on_accent="#ffffff", blue="#4f7a99",
         blue2="#3f6a88", cyan="#2a9d8f", teal="#1d7a6f", green="#2b7a4b", emerald="#15584f",
         amber="#a76200", yellow="#8b9ca2", red="#ad3b33", violet="#7f8fa6", orange="#8b9ca2",
         slate="#8b9ca2", grid="rgba(14,33,40,.08)", axis="#56696f",
-        active="#e1eeec", active_tx="#15584f", active_bd="rgba(29,122,111,.28)", seg_on="#ffffff",
-        seg_on_tx="#0e2128", hover="rgba(14,33,40,.04)", tip="#ffffff", scene_center="#f2f5f6",
+        active="#e1eeec", active_tx="#15584f", active_bd="rgba(29,122,111,.28)", seg_on="rgba(255,255,255,.82)",
+        seg_on_tx="#0e2128", hover="rgba(255,255,255,.35)", tip="#f6faf9", scene_center="#f2f5f6",
         scene_edge="#dce5e7", shadow=True),
 }
 
@@ -344,15 +344,17 @@ QWidget {{ font-family: "{FONT_FAMILY}", "{FALLBACK_FAMILY}"; font-size: 14px; c
 QMainWindow {{ background: {p.bg}; }}
 QStackedWidget {{ background: transparent; }}
 #content {{ background: transparent; }}
-#page, #pageBody {{ background: transparent; }}
+#page, #pageBody, #pageScroll {{ background: transparent; }}
+#railTime {{ font-size: 13px; font-weight: 700; color: {p.tx}; }}
+#railDate {{ font-size: 11px; font-weight: 600; color: {p.mu}; }}
 QDialog {{ background: {p.card}; }}
 QToolTip {{ background: {p.tip}; color: {p.tx}; border: 1px solid {line2}; padding: 6px 9px; border-radius: 9px; }}
 
 /* the spatial shell: floating navigation capsule, glass window, floating status bar */
 #window {{ background: {window}; border: 1px solid {window_edge}; border-radius: 34px; }}
 #windowBare {{ background: transparent; border: none; }}
-#navRail {{ background: {floating}; border: 1px solid {float_edge}; border-radius: 38px; }}
-QPushButton#navIcon {{ background: transparent; border: none; border-radius: 26px; padding: 0; }}
+#navRail {{ background: {floating}; border: 1px solid {float_edge}; border-radius: 34px; }}
+QPushButton#navIcon {{ background: transparent; border: none; border-radius: 22px; padding: 0; }}
 QPushButton#navIcon:hover {{ background: {hover}; }}
 QPushButton#navIcon:checked {{ background: {seg_on}; }}
 #navRule {{ background: {line}; max-height: 1px; min-height: 1px; }}
@@ -378,7 +380,7 @@ QPushButton#segButton:checked {{ background: {seg_on}; color: {p.seg_on_tx}; }}
 #sectionTitle {{ font-size: 16px; font-weight: 700; }}
 #card {{ background: {card}; border: 1px solid {card_edge}; border-radius: 22px; }}
 #cardSelected {{ background: {card}; border: 2px solid {p.accent}; border-radius: 22px; }}
-#inset {{ background: {p.sunk}; border: 1px solid {line}; border-radius: 16px; }}
+#inset {{ background: {qss(p.sunk)}; border: 1px solid {qss(p.card_edge) if light else line}; border-radius: 16px; }}
 #glass {{ background: {floating}; border: 1px solid {float_edge}; border-radius: 18px; }}
 #chartScroll, #chartHolder {{ background: transparent; }}
 #metricLabel {{ color: {p.mu}; font-size: 12.5px; font-weight: 700; letter-spacing: .5px; }}
@@ -399,7 +401,7 @@ QPushButton#segButton:checked {{ background: {seg_on}; color: {p.seg_on_tx}; }}
 #link {{ color: {p.accent2}; font-weight: 600; font-size: 13.5px; }}
 #viewBar {{ border: none; border-bottom: 1px solid {line}; background: transparent; }}
 #statesStrip {{ border: none; border-top: 1px solid {line}; background: transparent; }}
-#emptyState {{ color: {p.mu}; background: {p.sunk}; border: 1px dashed {line2}; border-radius: 16px; padding: 18px; }}
+#emptyState {{ color: {p.mu}; background: {qss(p.sunk)}; border: 1px dashed {line2}; border-radius: 16px; padding: 18px; }}
 #rule {{ color: {p.mu2}; font-size: 12.5px; border-top: 1px dashed {line2}; padding-top: 8px; }}
 #photo {{ background: #0a0d0b; color: #cfd6cc; border-radius: 16px; border: 1px solid {line}; }}
 #photoChip {{ color: #ffffff; background: rgba(0, 0, 0, 140); border: 1px solid rgba(255, 255, 255, 51);
@@ -420,6 +422,9 @@ QPushButton#primary {{ background: {p.accent}; border: 1px solid {p.accent}; col
 QPushButton#primary:hover {{ background: {p.accent_deep if light else p.accent2}; color: {p.on_accent}; }}
 QPushButton#primary:checked {{ background: {p.accent_deep if light else p.accent2}; color: {p.on_accent}; }}
 QPushButton#primary:disabled {{ background: {neutral}; border-color: transparent; color: {p.mu2}; }}
+QPushButton#stepButton {{ border-radius: 14px; padding: 0; font-size: 16px; font-weight: 600; color: {p.tx2};
+    background: {neutral}; border: 1px solid transparent; }}
+QPushButton#stepButton:hover {{ background: {p.active}; color: {p.active_tx}; }}
 QPushButton#ghost {{ background: transparent; border: 1px solid transparent; color: {p.mu}; padding: 6px 10px; }}
 QPushButton#ghost:hover {{ background: {hover}; color: {p.tx}; }}
 QPushButton#ghost:checked {{ background: {seg_on}; color: {p.seg_on_tx}; }}
@@ -499,9 +504,9 @@ QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QMenu {{ background: {p.tip}; border: 1px solid {line2}; padding: 4px; border-radius: 10px; }}
 QMenu::item {{ padding: 6px 18px; border-radius: 6px; }}
 QMenu::item:selected {{ background: {p.active}; color: {p.active_tx}; }}
-QCalendarWidget QWidget {{ alternate-background-color: {p.sunk}; background: {p.tip}; }}
+QCalendarWidget QWidget {{ alternate-background-color: {qss(p.sunk)}; background: {p.tip}; }}
 QCalendarWidget QToolButton {{ color: {p.tx}; background: transparent; padding: 4px; }}
-QCalendarWidget #qt_calendar_navigationbar {{ background: {p.sunk}; }}
+QCalendarWidget #qt_calendar_navigationbar {{ background: {qss(p.sunk)}; }}
 """
 
 
@@ -583,7 +588,7 @@ def style_plot(plot: pg.PlotWidget, left_width: int | None = 44) -> pg.PlotWidge
         font = QFont(FONT_FAMILY)
         font.setPixelSize(11)
         axis.setTickFont(font)
-        axis.setStyle(tickLength=0, tickTextOffset=8)
+        axis.setStyle(tickLength=0, tickTextOffset=8, maxTickLevel=1)
     _plots.add(plot)
     _restyle(plot)
     return plot

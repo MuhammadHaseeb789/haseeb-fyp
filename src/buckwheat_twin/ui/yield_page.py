@@ -13,13 +13,13 @@ import pandas as pd
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
-                               QSpinBox, QVBoxLayout, QWidget)
+                               QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
 
 from ..analysis import flowers
 from . import charts, theme
 from .charts import Tile
 from .crop import CropState
-from .widgets import PageHeader, card, card_title, label, page_layout
+from .widgets import FlowGrid, PageHeader, card, card_title, label, page_layout
 
 
 class YieldPage(QWidget):
@@ -38,14 +38,16 @@ class YieldPage(QWidget):
         header.actions.addWidget(self.progress)
         outer.addWidget(header)
 
-        tiles_card, tiles_layout = card((14, 14, 14, 14), 8, horizontal=True)
+        tiles_card, tiles_box = card((14, 14, 14, 14), 8)
+        tiles_layout = FlowGrid(min_width=210, max_columns=5, spacing=10, allowed=(5, 3, 1))
+        tiles_box.addWidget(tiles_layout)
         self.t_yield = Tile("Expected seed yield", "g", "sun", "amber", big=True)
         self.t_plant = Tile("Per plant", "g", "sprout", "green", big=True)
-        self.t_flowers = Tile("Flowers opened so far", "", "leaf", "violet", big=True)
-        self.t_now = Tile("Clusters on the bed now", "", "camera", "teal", big=True)
-        self.t_white = Tile("White share of the canopy", "%", "drop", "blue", big=True)
+        self.t_flowers = Tile("Flowers so far", "", "leaf", "violet", big=True)
+        self.t_now = Tile("Clusters now", "", "camera", "teal", big=True)
+        self.t_white = Tile("White canopy", "%", "drop", "blue", big=True)
         for tile in (self.t_yield, self.t_plant, self.t_flowers, self.t_now, self.t_white):
-            tiles_layout.addWidget(tile, 1)
+            tiles_layout.add(tile)
         outer.addWidget(tiles_card)
 
         body = QHBoxLayout()
@@ -54,8 +56,7 @@ class YieldPage(QWidget):
         left = QVBoxLayout()
         left.setSpacing(16)
         chart_card, chart_layout = card((18, 14, 18, 12), 6)
-        chart_layout.addLayout(card_title("Flower clusters by day", ("activity", "violet"),
-                                          note="on the whole bed; dashed: to harvest"))
+        chart_layout.addLayout(card_title("Flower clusters by day", ("activity", "violet")))
         self.legend = label("", "", rich=True)
         chart_layout.addWidget(self.legend)
         self.plot = charts.day_plot(200)
@@ -79,6 +80,8 @@ class YieldPage(QWidget):
         self.photo = QLabel()
         self.photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.photo.setMinimumHeight(220)
+        self.photo.setMinimumWidth(1)
+        self.photo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
         photo_layout.addWidget(self.photo, 1)
         row = QHBoxLayout()
         self.photo_caption = label("", "caption")
@@ -185,7 +188,7 @@ class YieldPage(QWidget):
             charts.line(self.plot, side.index, side, "slate", width=0, symbol="t")
             keys.append(("Side photos", theme.colour("slate")))
         if e.harvest_day is not None:
-            charts.today_marker(self.plot, e.harvest_day, "Harvest")
+            charts.today_marker(self.plot, e.harvest_day, "Harvest", left=True)
         charts.today_marker(self.plot, pd.Timestamp.now().normalize(), "Today")
         self.legend.setText(theme.legend_html(keys))
 

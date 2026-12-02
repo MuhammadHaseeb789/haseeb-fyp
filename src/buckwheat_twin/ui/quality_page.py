@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QGridLayout, QHBox
 from ..analysis.photo_pipeline import analyse_photos, write_position_sheet
 from ..data import integrity
 from ..data.schema import SENSORS
+from . import charts
 from . import theme
 from .session import Session
 from .table_model import DataFrameModel
@@ -94,9 +95,7 @@ class QualityPage(QWidget):
         layout.addWidget(PageHeader(
             "Data Integrity",
             "How complete and reliable the recorded greenhouse data is, and what it cannot tell "
-            "you. Problems are reported here and never corrected in the recorded files.",
-            ("Observed", "Manual")))
-        layout.addWidget(self._build_kpis())
+            "you. Problems are reported here and never corrected in the recorded files."))
 
         self.tabs = QTabWidget()
         self.issue_table, self.gap_table, self.file_table = _table(), _table(), _table()
@@ -115,77 +114,71 @@ class QualityPage(QWidget):
 
     # ---- the KPI row and the summary --------------------------------------------
 
-    def _build_kpis(self) -> QWidget:
-        self.kpis = FlowGrid(min_width=210, max_columns=5)
-        frame, row = card((18, 14, 18, 14), 14, horizontal=True)
-        self.ring = Ring(58, 7)
-        row.addWidget(self.ring)
-        text = QVBoxLayout()
-        text.setSpacing(0)
-        text.addWidget(label("Expected readings recorded", "muted"))
-        self.kpi_received = label("", "kpiValue", rich=True)
-        text.addWidget(self.kpi_received)
-        row.addLayout(text, 1)
-        self.kpis.add(frame)
+    def _build_overall(self) -> QWidget:
+        """The ring card: how much of the expected data was recorded, and the checks by status."""
+        frame, layout = card((20, 20, 20, 18), 10)
+        self.ring = Ring(150, 12)
+        layout.addWidget(self.ring, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.verdict = label("", "sectionTitle")
+        self.verdict.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self.verdict)
+        self.kpi_received = label("", "muted", rich=True)
+        self.kpi_received.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self.kpi_received)
+        counts = QGridLayout()
+        counts.setHorizontalSpacing(10)
+        counts.setVerticalSpacing(6)
         self.kpi_counts: dict[str, QLabel] = {}
-        for status, icon_name, colour in KPI:
-            frame, row = card((18, 14, 18, 14), 14, horizontal=True)
-            row.addWidget(Badge(icon_name, colour, size=48))
-            text = QVBoxLayout()
-            text.setSpacing(0)
-            text.addWidget(label(integrity.STATUS_TEXT[status], "muted"))
-            count = label("", "kpiValue")
-            text.addWidget(count)
-            row.addLayout(text, 1)
+        for row, (status, _, colour) in enumerate(KPI):
+            dot = StatusDot(4)
+            dot.set_state(colour, False)
+            counts.addWidget(dot, row, 0)
+            counts.addWidget(label(integrity.STATUS_TEXT[status], "muted"), row, 1)
+            count = label("", "strong")
+            count.setAlignment(Qt.AlignmentFlag.AlignRight)
+            counts.addWidget(count, row, 2)
             self.kpi_counts[status] = count
-            self.kpis.add(frame)
-        return self.kpis
+        counts.setColumnStretch(1, 1)
+        layout.addSpacing(4)
+        layout.addLayout(counts)
+        return frame
 
     def _build_summary(self) -> QWidget:
         page = QWidget()
-        self.summary_body = QBoxLayout(QBoxLayout.Direction.LeftToRight, page)
-        self.summary_body.setContentsMargins(0, 16, 0, 0)
-        self.summary_body.setSpacing(16)
-        # Two fixed columns in an area with its own scroll bar (always shown, so the
-        # width never changes as it appears): the page itself does not scroll.
-        self.checks_area = QScrollArea()
-        self.checks_area.setWidgetResizable(True)
-        self.checks_area.setFrameShape(QFrame.Shape.NoFrame)
-        self.checks_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
-        self.checks_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        holder = QWidget()
-        self.checks = QGridLayout(holder)
-        self.checks.setContentsMargins(0, 0, 8, 0)
-        self.checks.setSpacing(16)
-        self.checks.setColumnStretch(0, 1)
-        self.checks.setColumnStretch(1, 1)
-        self.checks_area.setWidget(holder)
-        self.summary_body.addWidget(self.checks_area, 1)
+        body = QHBoxLayout(page)
+        body.setContentsMargins(0, 16, 0, 0)
+        body.setSpacing(18)
         side = QVBoxLayout()
         side.setSpacing(16)
-        side.addWidget(self._build_per_day())
-        side.addWidget(self._build_gap_list())
-        side.addStretch(1)
+        side.addWidget(self._build_overall())
+        side.addWidget(self._build_gap_list(), 1)
         self.summary_side = QWidget()
         self.summary_side.setLayout(side)
         side.setContentsMargins(0, 0, 0, 0)
-        self.summary_side.setFixedWidth(450)
-        self.summary_body.addWidget(self.summary_side)
+        self.summary_side.setFixedWidth(340)
+        body.addWidget(self.summary_side)
+        main = QVBoxLayout()
+        main.setSpacing(16)
+        main.addWidget(self._build_per_day())
+        self.check_grid = FlowGrid(min_width=250, max_columns=3, allowed=(3, 2, 1))
+        main.addWidget(self.check_grid)
+        main.addStretch(1)
+        body.addLayout(main, 1)
         return page
 
     def _build_per_day(self) -> QWidget:
-        frame, layout = card((18, 16, 18, 14), 8, shadow=False)
-        layout.addLayout(card_title("Readings per day", note="% of expected"))
-        self.day_plot = pg.PlotWidget()
-        self.day_plot.setMinimumHeight(150)
+        frame, layout = card((18, 16, 18, 14), 8)
+        self.day_legend = label("", "", rich=True)
+        layout.addLayout(card_title("Readings per day", ("chart", "teal"), "% of the expected readings",
+                                    right=[self.day_legend]))
+        self.day_plot = charts.Plot()
+        self.day_plot.setMinimumHeight(210)
         self.day_plot.setMouseEnabled(x=False, y=False)
         self.day_plot.showGrid(x=False, y=True)
         theme.style_plot(self.day_plot, left_width=34)
         self.day_plot.setYRange(0, 105, padding=0)
         self.day_plot.getPlotItem().getAxis("left").setTicks([[(0, "0"), (50, "50"), (100, "100")]])
         layout.addWidget(self.day_plot)
-        self.day_legend = label("", "", rich=True)
-        layout.addWidget(self.day_legend)
         return frame
 
     def _build_gap_list(self) -> QWidget:
@@ -194,7 +187,7 @@ class QualityPage(QWidget):
         self.all_gaps.setObjectName("link")
         self.all_gaps.setCursor(Qt.CursorShape.PointingHandCursor)
         self.all_gaps.clicked.connect(lambda: self.tabs.setCurrentIndex(2))
-        layout.addLayout(card_title("Longest gaps", right=[self.all_gaps]))
+        layout.addLayout(card_title("Longest gaps", ("clock", "teal"), right=[self.all_gaps]))
         layout.addSpacing(6)
         self.gap_rows = QVBoxLayout()
         self.gap_rows.setSpacing(0)
@@ -202,35 +195,30 @@ class QualityPage(QWidget):
         layout.addSpacing(8)
         layout.addWidget(label("Pauses in logging are normal for a field rig (maintenance, network or "
                                "power breaks); the sensors themselves read consistently.", "faint", wrap=True))
+        layout.addStretch(1)
         return frame
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        wide = event.size().width() >= WIDE
-        if hasattr(self, "summary_body"):
-            self.summary_body.setDirection(QBoxLayout.Direction.LeftToRight if wide
-                                           else QBoxLayout.Direction.TopToBottom)
-            if wide:
-                self.summary_side.setFixedWidth(450)
-            else:
-                self.summary_side.setMinimumWidth(0)
-                self.summary_side.setMaximumWidth(16777215)
 
     def _fill_summary(self) -> None:
         session = self.session
         found = integrity.findings(session.result, session.photos, session.photos_measured)
         facts = integrity.overview(session.result)
         p = theme.current()
-        self.ring.set_value(facts.completeness, availability_colour(facts.completeness))
-        self.kpi_received.setText(f"{facts.received:,} <span style='font-size:14px; font-weight:500; "
-                                  f"color:{p.mu}'>of {facts.expected:,}</span>")
+        self.ring.set_value(facts.completeness, availability_colour(facts.completeness),
+                            f"{facts.completeness * 100:.1f} %", "complete")
+        self.verdict.setText("Good to analyse" if facts.completeness >= 0.9 else
+                             "Usable, with gaps" if facts.completeness >= 0.6 else "Too many gaps")
+        self.kpi_received.setText(f"{facts.received:,} of {facts.expected:,} expected readings")
         for status, count_label in self.kpi_counts.items():
             count = sum(f.status == status for f in found)
             count_label.setText(f"{count} check{'s' if count != 1 else ''}")
 
-        clear_layout(self.checks)
-        for number, finding in enumerate(found):
-            self.checks.addWidget(_finding_card(finding), number // 2, number % 2)
+        for widget in self.check_grid._items:
+            widget.setParent(None)
+            widget.deleteLater()
+        self.check_grid._items = []
+        for finding in found:
+            self.check_grid.add(_finding_card(finding))
+        self.check_grid.relayout()
 
         days = integrity.readings_per_day(session.result)
         plot = self.day_plot
@@ -240,6 +228,11 @@ class QualityPage(QWidget):
             shares = (days["share"] * 100).tolist()
             brushes = [pg.mkBrush(theme.qcolor(theme.colour(availability_colour(v / 100))))
                        for v in shares]
+            for brush, v in zip(brushes, shares):
+                if v >= 95:
+                    c = brush.color()
+                    c.setAlphaF(0.75)
+                    brush.setColor(c)
             plot.addItem(pg.BarGraphItem(x=x, height=shares, width=0.62, brushes=brushes,
                                          pens=[pg.mkPen(None)] * len(x)))
             ticks = [(i, f"{day.day}") for i, day in enumerate(days["day"]) if i % 2 == 0]
@@ -422,20 +415,21 @@ class QualityPage(QWidget):
 
 
 def _finding_card(finding: integrity.Finding) -> QWidget:
+    """One check as a small card: a status dot and the check, what was found and what
+    it means; why it matters and the rule are in the tooltip."""
     frame = Card()
+    frame.setMinimumWidth(240)
     layout = QVBoxLayout(frame)
-    layout.setContentsMargins(18, 16, 18, 14)
-    layout.setSpacing(7)
-    icon_name, colour = CHECK_BADGES.get(finding.title, ("info", "slate"))
-    layout.addLayout(card_title(finding.title, (icon_name, colour),
-                                right=[status_chip(integrity.STATUS_TEXT[finding.status],
-                                                   integrity.STATUS_LEVEL[finding.status])]))
-    layout.addWidget(label(finding.value, "cardTitle", wrap=True))
-    meaning = label(finding.meaning, "", wrap=True)
-    meaning.setStyleSheet(f"color: {theme.current().tx2}; font-size: 13px;")
-    layout.addWidget(meaning)
-    layout.addWidget(label(f"<b style='color:{theme.current().tx2}'>Why it matters.</b> {finding.why}",
-                           "muted", wrap=True, rich=True))
+    layout.setContentsMargins(18, 16, 18, 16)
+    layout.setSpacing(6)
+    top = QHBoxLayout()
+    top.setSpacing(10)
+    level = integrity.STATUS_LEVEL[finding.status]
+    top.addWidget(label(finding.title, "sectionTitle", wrap=True), 1)
+    layout.addLayout(top)
+    layout.addWidget(status_chip(integrity.STATUS_TEXT[finding.status], level), 0, Qt.AlignmentFlag.AlignLeft)
+    layout.addWidget(label(finding.value, "strong", wrap=True))
+    layout.addWidget(label(finding.meaning, "muted", wrap=True))
     layout.addStretch(1)
-    layout.addWidget(label(f"Rule: {finding.rule[0].lower()}{finding.rule[1:]}", "rule", wrap=True))
+    frame.setToolTip(f"Why it matters: {finding.why}\n\nRule: {finding.rule}")
     return frame

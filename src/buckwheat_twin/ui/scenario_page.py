@@ -28,6 +28,7 @@ from ..simulation.matching import Match, closest_state
 from ..simulation.scenario import (DEFAULT_ONSET_DAY, MEASURED_NOTE, PRESETS, VARIABLE_INFO,
                                    VARIABLE_PHRASE, Scenario, recorded_averages, stress_text)
 from ..viewer.library import find_libraries
+from . import charts
 from . import icons, theme
 from .history_page import area_brush
 from .session import Session
@@ -95,7 +96,7 @@ class DayChart(QWidget):
         header.addWidget(self.legend)
         layout.addLayout(header)
         self.set_title(title, keys)
-        self.plot = pg.PlotWidget()
+        self.plot = charts.Plot()
         self.plot.setMinimumHeight(80)
         self.plot.setMouseEnabled(x=False, y=False)
         self.plot.showGrid(x=False, y=True)

@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QBoxLayout, QCheckBox, QComboBox, QDateEdit, QFra
 
 from ..data import photos as photo_tools
 from ..data.schema import EXPECTED_INTERVAL_SECONDS, sensor_by_name
+from . import charts
 from . import icons, theme
 from .photo_view import PhotoView
 from .session import Session, to_seconds, with_breaks
@@ -122,7 +123,7 @@ class ChartPanel(QWidget):
         self.header.addWidget(self.legend)
         layout.addLayout(self.header)
 
-        self.plot = pg.PlotWidget(axisItems={"bottom": pg.DateAxisItem(utcOffset=0)})
+        self.plot = charts.Plot(axisItems={"bottom": pg.DateAxisItem(utcOffset=0)})
         self.plot.setMinimumHeight(height)
         self.plot.setMouseEnabled(x=True, y=False)
         self.plot.showGrid(x=False, y=True)
@@ -216,8 +217,8 @@ class ValueTile(QFrame):
         super().__init__()
         self.setObjectName("inset")
         row = QHBoxLayout(self)
-        row.setContentsMargins(6, 7, 6, 7)
-        row.setSpacing(4)
+        row.setContentsMargins(10, 8, 10, 8)
+        row.setSpacing(8)
         row.addWidget(Badge(theme.METRIC_ICON[column], theme.METRIC_COLOUR[column], size=24))
         text = QVBoxLayout()
         text.setSpacing(0)
@@ -258,7 +259,7 @@ class HistoryPage(QWidget):
         left.addWidget(self._build_statistics())
         body.addLayout(left, 1)
         side = self._build_side()
-        side.setFixedWidth(470)
+        side.setFixedWidth(420)
         body.addWidget(side)
         outer.addLayout(body, 1)
 
@@ -355,8 +356,8 @@ class HistoryPage(QWidget):
         self.stats_heading = card_title("Summary")
         self.stats_title = label("", "cardTitleNote")
         self.stats_heading.insertWidget(1, self.stats_title)
-        self.stats_heading.addWidget(label("Availability = share of five-minute slots with a "
-                                           "recorded value", "faint"))
+        self.stats_heading.itemAt(0).widget().setToolTip("Availability = share of five-minute slots with a "
+                                                         "recorded value")
         layout.addLayout(self.stats_heading)
         self.stats_table = QTableView()
         self.stats_table.setEditTriggers(QTableView.NoEditTriggers)
@@ -366,6 +367,7 @@ class HistoryPage(QWidget):
         self.stats_table.verticalHeader().setVisible(False)
         self.stats_table.verticalHeader().setDefaultSectionSize(32)
         self.stats_table.setMinimumHeight(32 * 3 + 36)
+        self.stats_table.setMinimumWidth(420)
         header = self.stats_table.horizontalHeader()
         header.setStretchLastSection(True)
         header.setSectionResizeMode(QHeaderView.Stretch)
@@ -397,14 +399,17 @@ class HistoryPage(QWidget):
 
         controls = QHBoxLayout()
         controls.setSpacing(8)
-        self.previous_button = QPushButton("  Previous")
+        self.previous_button = QPushButton("")
+        self.previous_button.setToolTip("Previous reading (←)")
+        self.previous_button.setFixedWidth(44)
         self.previous_button.clicked.connect(lambda: self.step(-1))
         self.play_button = QPushButton("  Play")
         self.play_button.setObjectName("primary")
         self.play_button.setCheckable(True)
         self.play_button.toggled.connect(self._toggle_play)
-        self.next_button = QPushButton("Next  ")
-        self.next_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.next_button = QPushButton("")
+        self.next_button.setToolTip("Next reading (→)")
+        self.next_button.setFixedWidth(44)
         self.next_button.clicked.connect(lambda: self.step(1))
         for widget in (self.previous_button, self.play_button, self.next_button):
             controls.addWidget(widget)
@@ -423,9 +428,9 @@ class HistoryPage(QWidget):
         self.value_labels: dict[str, QLabel] = {}
         for number_, (column_name, name, unit) in enumerate(TILES):
             tile = ValueTile(column_name, name, unit)
-            grid.addWidget(tile, number_ // 3, number_ % 3)
+            grid.addWidget(tile, number_ // 2, number_ % 2)
             self.value_labels[column_name] = tile.value
-        for index in range(3):
+        for index in range(2):
             grid.setColumnStretch(index, 1)
         layout.addLayout(grid)
         layout.addStretch(1)
@@ -458,7 +463,9 @@ class HistoryPage(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        wide = event.size().width() >= WIDE
+        holder = self.parentWidget().parentWidget() if self.parentWidget() is not None else None
+        room = holder.viewport().width() if hasattr(holder, "viewport") else event.size().width()
+        wide = min(room, event.size().width()) >= WIDE
         self.filter_row.setDirection(QBoxLayout.Direction.LeftToRight if wide
                                      else QBoxLayout.Direction.TopToBottom)
         self.separator.setVisible(wide)

@@ -6,27 +6,32 @@ changed by the sliders: warmer or cooler air, more or less humidity, more or
 less light, extra grow-light hours, wetter or drier soil. The growth model
 then runs both futures day by day — unchanged and changed — and the page
 compares plants, climate numbers, harvest date and seed yield.
+
+Every slider goes both ways from today's greenhouse (the middle mark): cooler
+or warmer, drier or more humid air, less or more daylight, fewer or more
+grow-light hours, wetter or drier soil. The − and + buttons move it one step.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QPushButton, QSlider, QVBoxLayout, QWidget
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter, QPen
+from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QPushButton, QSlider, QStyle,
+                               QStyleOptionSlider, QVBoxLayout, QWidget)
 
 from ..analysis import science, yield_model
 from ..ml import growth
 from . import charts, theme
-from .charts import Tile
 from .crop import CropState
-from .widgets import PageHeader, card, card_title, label, page_layout
+from .widgets import FlowGrid, PageHeader, card, card_title, label, page_layout
 
 CONTROLS = (  # key, label, unit, minimum, maximum, step, scale (slider units per value)
     ("temperature", "Air temperature", "°C", -8, 8, 1, 1),
     ("humidity", "Relative humidity", "% RH", -30, 30, 5, 1),
     ("light", "Daylight", "%", -50, 100, 10, 100),
-    ("lamp_hours", "Extra grow-light", "h/day", 0, 10, 1, 1),
+    ("lamp_hours", "Grow light", "h/day", -8, 10, 1, 1),
     ("watering", "Soil moisture", "counts", -300, 300, 25, 1),
     ("days", "Look ahead", "days", 7, 30, 1, 1),
 )
@@ -46,6 +51,38 @@ def weather_stress(w: pd.DataFrame) -> float:
     return heat + dry + dark
 
 
+class CenterSlider(QSlider):
+    """A slider that reads from a middle mark: the fill runs from today's value (0)
+    to the handle, to the left for less and to the right for more."""
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p = theme.current()
+        option = QStyleOptionSlider()
+        self.initStyleOption(option)
+        handle = self.style().subControlRect(QStyle.ComplexControl.CC_Slider, option,
+                                             QStyle.SubControl.SC_SliderHandle, self)
+        span = self.width() - handle.width()
+        def x_of(value: int) -> float:
+            return handle.width() / 2 + QStyle.sliderPositionFromValue(self.minimum(), self.maximum(), value, span)
+        mid = self.height() / 2
+        groove = QRectF(handle.width() / 2, mid - 4, span, 8)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(theme.qcolor(p.line2))
+        painter.drawRoundedRect(groove, 4, 4)
+        zero = x_of(min(max(0, self.minimum()), self.maximum()))
+        here = x_of(self.value())
+        painter.setBrush(theme.qcolor(p.accent if self.isEnabled() else p.mu2))
+        painter.drawRoundedRect(QRectF(min(zero, here), mid - 4, abs(here - zero), 8), 4, 4)
+        if self.minimum() < 0 < self.maximum():
+            painter.setBrush(theme.qcolor(p.tx2))
+            painter.drawRoundedRect(QRectF(zero - 1, mid - 8, 2, 16), 1, 1)
+        painter.setBrush(theme.qcolor("#ffffff" if not theme.is_dark() else "#e8f0f1"))
+        painter.setPen(QPen(theme.qcolor(p.accent), 2))
+        painter.drawEllipse(QPointF(here, mid), 9, 9)
+
+
 class WhatIfPage(QWidget):
     show_in_twin = Signal(dict)          # the result, for the 3D greenhouse
 
@@ -58,13 +95,6 @@ class WhatIfPage(QWidget):
             "What-if from today",
             "Change the greenhouse from today and compare: the plants start where they are now and the "
             "growth model runs the days ahead with and without the change.")
-        reset = QPushButton("Reset")
-        reset.clicked.connect(self.reset)
-        header.actions.addWidget(reset)
-        self.to_twin = QPushButton("  Show in the 3D twin")
-        self.to_twin.setObjectName("primary")
-        self.to_twin.clicked.connect(lambda: self.result and self.show_in_twin.emit(self.result))
-        header.actions.addWidget(self.to_twin)
         self.result: dict | None = None
         outer.addWidget(header)
 
@@ -72,73 +102,118 @@ class WhatIfPage(QWidget):
         body.setSpacing(16)
         outer.addLayout(body, 1)
 
-        controls_host = QWidget()
-        controls_host.setFixedWidth(360)
-        controls = QVBoxLayout(controls_host)
-        controls.setContentsMargins(0, 0, 0, 0)
-        controls.setSpacing(16)
-        panel, panel_layout = card((20, 16, 20, 16), 10)
-        panel_layout.addLayout(card_title("From today on", ("flask", "violet")))
+        # ---- left: the changes ----
+        panel, panel_layout = card((20, 16, 20, 18), 6)
+        panel.setFixedWidth(330)
+        panel_layout.addLayout(card_title("From today on", ("flask", "teal")))
+        panel_layout.addWidget(label("Middle mark: the greenhouse as it is. Left: less, right: more.", "faint",
+                                     wrap=True))
         self.sliders: dict[str, QSlider] = {}
         self.values: dict[str, object] = {}
         for key, name, unit, low, high, step, _scale in CONTROLS:
+            panel_layout.addSpacing(6)
             row = QHBoxLayout()
-            row.addWidget(label(name, "metricLabel"))
+            row.addWidget(label(name, "strong"))
             row.addStretch(1)
             value = label("", "readoutValue")
             row.addWidget(value)
             panel_layout.addLayout(row)
-            slider = QSlider(Qt.Orientation.Horizontal)
+            slider = CenterSlider(Qt.Orientation.Horizontal)
+            slider.setMinimumHeight(26)
             slider.setRange(low, high)
             slider.setSingleStep(step)
             slider.setPageStep(step)
             slider.setValue(14 if key == "days" else 0)
             slider.valueChanged.connect(self._changed)
-            panel_layout.addWidget(slider)
+            line = QHBoxLayout()
+            line.setSpacing(8)
+            for text, sign in (("−", -1), ("+", 1)):
+                button = QPushButton(text)
+                button.setObjectName("stepButton")
+                button.setFixedSize(28, 28)
+                button.setToolTip(("Less" if sign < 0 else "More") + f" {name.lower()}")
+                button.setAutoRepeat(True)
+                button.clicked.connect(lambda _=False, s_=slider, d=sign * step: s_.setValue(s_.value() + d))
+                if sign < 0:
+                    line.addWidget(button)
+                    line.addWidget(slider, 1)
+                else:
+                    line.addWidget(button)
+            panel_layout.addLayout(line)
             self.sliders[key], self.values[key] = slider, value
-        panel_layout.addWidget(label("Soil moisture is in the probes' raw counts: higher is drier.", "faint",
-                                     wrap=True))
-        controls.addWidget(panel)
-        presets, presets_layout = card((20, 14, 20, 14), 8)
-        presets_layout.addLayout(card_title("Try", ("play", "teal")))
-        grid = QGridLayout()
-        grid.setSpacing(8)
-        for number, (name, change) in enumerate(PRESETS):
+        panel_layout.addWidget(label("Soil moisture is in the probes' raw counts: higher is drier. Grow light: "
+                                     "hours added to (or taken from) today's routine.", "faint", wrap=True))
+        panel_layout.addSpacing(6)
+        panel_layout.addWidget(label("TRY", "metricLabel"))
+        presets = FlowGrid(min_width=130, max_columns=2, spacing=8, allowed=(2,))
+        for name, change in PRESETS:
             button = QPushButton(name)
+            button.setObjectName("toggleChip")
             button.clicked.connect(lambda _=False, c=change: self.apply_preset(c))
-            grid.addWidget(button, number // 2, number % 2)
-        presets_layout.addLayout(grid)
-        controls.addWidget(presets)
-        controls.addStretch(1)
-        body.addWidget(controls_host)
+            presets.add(button)
+        panel_layout.addWidget(presets)
+        panel_layout.addStretch(1)
+        buttons = QHBoxLayout()
+        reset = QPushButton("Reset")
+        reset.clicked.connect(self.reset)
+        buttons.addWidget(reset)
+        self.to_twin = QPushButton("  Show in the 3D twin")
+        self.to_twin.setObjectName("primary")
+        self.to_twin.clicked.connect(lambda: self.result and self.show_in_twin.emit(self.result))
+        buttons.addWidget(self.to_twin, 1)
+        panel_layout.addLayout(buttons)
+        body.addWidget(panel)
 
-        right = QVBoxLayout()
-        right.setSpacing(16)
-        tiles = QHBoxLayout()
-        tiles.setSpacing(14)
-        self.t_height = Tile("Plant height", "in", "sprout", "teal")
-        self.t_leaves = Tile("Leaves per plant", "", "leaf", "green")
-        self.t_branches = Tile("Branches per plant", "", "activity", "violet")
-        self.t_yield = Tile("Seed yield (bed)", "g", "sun", "amber")
-        self.t_harvest = Tile("Harvest", "", "cal", "blue")
-        for tile in (self.t_height, self.t_leaves, self.t_branches, self.t_yield, self.t_harvest):
-            tiles.addWidget(tile, 1)
-        tiles_card, tiles_layout = card((14, 14, 14, 14), 8)
-        tiles_layout.addLayout(tiles)
-        right.addWidget(tiles_card)
+        # ---- middle: the two futures ----
+        middle = QVBoxLayout()
+        middle.setSpacing(16)
         chart_card, chart_layout = card((18, 14, 18, 12), 6)
-        chart_layout.addLayout(card_title("Plants: unchanged vs. with the change", ("trend", "teal")))
         self.legend = label("", "", rich=True)
-        chart_layout.addWidget(self.legend)
-        self.plot = charts.day_plot(220)
+        chart_layout.addLayout(card_title("Plant height (in)", ("trend", "teal"), right=[self.legend]))
+        self.plot = charts.day_plot(230)
         chart_layout.addWidget(self.plot, 1)
-        right.addWidget(chart_card, 3)
-        story, story_layout = card((20, 14, 20, 14), 6)
-        story_layout.addLayout(card_title("What the change does", ("info", "blue")))
+        middle.addWidget(chart_card, 1)
+        light_card, light_layout = card((18, 14, 18, 12), 6)
+        self.light_legend = label("", "", rich=True)
+        light_layout.addLayout(card_title("Daily light (mol/m²)", ("sun", "teal"), right=[self.light_legend]))
+        self.light_plot = charts.day_plot(200)
+        light_layout.addWidget(self.light_plot, 1)
+        middle.addWidget(light_card, 1)
+        body.addLayout(middle, 1)
+
+        # ---- right: the result ----
+        right_host = QWidget()
+        right_host.setFixedWidth(330)
+        right = QVBoxLayout(right_host)
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(16)
+        result, result_layout = card((20, 16, 20, 18), 10)
+        heading = card_title("Result", ("sprout", "teal"))
+        result_layout.addLayout(heading)
+        self.result_heading = heading.title
+        pair = QHBoxLayout()
+        pair.setSpacing(10)
+        self.g_base, self.g_new = self._grams_box("UNCHANGED", False), self._grams_box("WITH THE CHANGE", True)
+        pair.addWidget(self.g_base[0], 1)
+        pair.addWidget(self.g_new[0], 1)
+        result_layout.addLayout(pair)
+        table = QGridLayout()
+        table.setHorizontalSpacing(10)
+        table.setVerticalSpacing(8)
+        self.t_height, self.t_leaves, self.t_branches = _Row(table, 0, "Height"), _Row(table, 1, "Leaves"), \
+            _Row(table, 2, "Branches")
+        self.t_harvest = _Row(table, 3, "Harvest")
+        self.t_yield = _Row(table, 4, "Seed yield")
+        table.setColumnStretch(0, 1)
+        result_layout.addLayout(table)
+        right.addWidget(result)
+        story, story_layout = card((20, 14, 20, 16), 6)
+        story_layout.addLayout(card_title("What the change does", ("info", "teal")))
         self.story = label("", "muted", wrap=True, rich=True)
         story_layout.addWidget(self.story)
+        story_layout.addStretch(1)
         right.addWidget(story, 1)
-        body.addLayout(right, 1)
+        body.addWidget(right_host)
 
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -147,6 +222,21 @@ class WhatIfPage(QWidget):
         crop.updated.connect(self.run)
         theme.notifier().changed.connect(self.run)
         self._changed()
+
+    def _grams_box(self, title: str, accent: bool):
+        box = QFrame()
+        box.setObjectName("inset")
+        column = QVBoxLayout(box)
+        column.setContentsMargins(12, 10, 12, 10)
+        column.setSpacing(1)
+        column.addWidget(label(title, "metricLabel"))
+        value = label("–", "bigValue")
+        if accent:
+            value.setStyleSheet(f"color: {theme.current().accent};")
+        column.addWidget(value)
+        note = label("", "caption")
+        column.addWidget(note)
+        return box, value, note
 
     # ---- controls -----------------------------------------------------------------------
 
@@ -162,7 +252,7 @@ class WhatIfPage(QWidget):
     def _changed(self) -> None:
         for key, name, unit, *_ in CONTROLS:
             v = self.sliders[key].value()
-            sign = "+" if v > 0 and key not in ("days", "lamp_hours") else ""
+            sign = "+" if v > 0 and key != "days" else ""
             self.values[key].setText(f"{sign}{v} {unit}")
         self._timer.start()
 
@@ -176,7 +266,7 @@ class WhatIfPage(QWidget):
         if v["light"]:
             parts.append(f"{v['light']:+d} % daylight")
         if v["lamp_hours"]:
-            parts.append(f"+{v['lamp_hours']} h grow light")
+            parts.append(f"{v['lamp_hours']:+d} h grow light")
         if v["watering"]:
             parts.append("drier soil" if v["watering"] > 0 else "wetter soil")
         return f"What-if: {', '.join(parts) or 'no change'} · {days} days"
@@ -191,6 +281,7 @@ class WhatIfPage(QWidget):
     def run(self) -> None:
         outlook = self.crop.outlook
         self.plot.clear()
+        self.light_plot.clear()
         if outlook is None:
             self.story.setText(self.crop.error or "The growth model is being trained…")
             return
@@ -202,36 +293,39 @@ class WhatIfPage(QWidget):
             return
         start = outlook.state_on(min(outlook.today, outlook.last_measured))
         p = theme.current()
-        keys = []
-        for key, colour, scale in (("height", "teal", 1.0), ("leaves", "green", 3.0), ("branches", "violet", 3.0)):
-            first = pd.Series([start[key]], index=[base.index[0] - pd.Timedelta(days=1)])
-            charts.line(self.plot, pd.concat([first, base[key]]).index, pd.concat([first, base[key]]) * scale,
-                        colour, width=1.6, dashed=True)
-            charts.line(self.plot, pd.concat([first, new[key]]).index, pd.concat([first, new[key]]) * scale,
-                        colour, width=2.6)
-            keys.append(({"height": "Height (in)", "leaves": "Leaves ×3", "branches": "Branches ×3"}[key],
-                         theme.colour(colour)))
-        self.legend.setText(theme.legend_html(keys) + "&nbsp;&nbsp;&nbsp;"
-                            + theme.quiet("solid: with the change · dashed: unchanged"))
+        first = pd.Series([start["height"]], index=[base.index[0] - pd.Timedelta(days=1)])
+        b, n = pd.concat([first, base["height"]]), pd.concat([first, new["height"]])
+        low = float(min(b.min(), n.min())) * 0.97
+        charts.line(self.plot, n.index, n, "teal", width=2.6, fill=True, fill_level=low)
+        charts.line(self.plot, b.index, b, "slate", width=1.8, dashed=True)
+        self.plot.setYRange(low, float(max(b.max(), n.max())) * 1.02 + 0.1, padding=0)
+        keys = [("Unchanged", p.slate), ("With the change", p.accent)]
+        self.legend.setText(theme.legend_html(keys))
+        self.light_legend.setText(theme.legend_html(keys))
+        self.result_heading.setText(f"Result after {days} days")
         end_base, end_new = base.iloc[-1], new.iloc[-1]
 
         def delta(key: str, digits: int = 1) -> str:
             d = end_new[key] - end_base[key]
-            return "same as unchanged" if abs(d) < 10 ** -digits else f"{d:+.{digits}f} vs. unchanged"
+            return "same" if abs(d) < 10 ** -digits else f"{d:+.{digits}f}"
 
-        self.t_height.set(f"{end_new['height']:.1f}", delta("height"))
+        self.t_height.set(f"{end_new['height']:.1f} in", delta("height"))
         self.t_leaves.set(f"{end_new['leaves']:.1f}", delta("leaves"))
         self.t_branches.set(f"{end_new['branches']:.1f}", delta("branches"))
 
         # weather and harvest
         weather_base = outlook.future_weather.head(days)
         weather_new = growth.apply_what_if(weather_base, change)
+        light_low = float(min(weather_base["dli"].min(), weather_new["dli"].min())) * 0.9
+        charts.line(self.light_plot, weather_new.index, weather_new["dli"], "teal", width=2.6, fill=True,
+                    fill_level=light_low)
+        charts.line(self.light_plot, weather_base.index, weather_base["dli"], "slate", width=1.8, dashed=True)
         harvest_base = _harvest(outlook, weather_base)
         harvest_new = _harvest(outlook, weather_new)
         if harvest_new is not None:
             shift = (harvest_new - harvest_base).days if harvest_base is not None else 0
-            self.t_harvest.set(f"{harvest_new:%d %b}",
-                               "same day" if shift == 0 else f"{abs(shift)} days {'later' if shift > 0 else 'earlier'}")
+            self.t_harvest.set(f"{harvest_new.day} {harvest_new:%b}",
+                               "same day" if shift == 0 else f"{abs(shift)} d {'later' if shift > 0 else 'earlier'}")
         else:
             self.t_harvest.set("–")
 
@@ -246,9 +340,17 @@ class WhatIfPage(QWidget):
             light_gain = _light_factor(weather_base, weather_new)
             grams_base, grams_new = b.grams, n.grams * light_gain
             d = grams_new - grams_base
-            self.t_yield.set(f"{grams_new:,.0f}", "same as unchanged" if abs(d) < 0.5 else f"{d:+.0f} g vs. unchanged")
+            self.t_yield.set(f"{grams_new:,.0f} g", "same" if abs(d) < 0.5 else f"{d:+.0f} g")
+            self.g_base[1].setText(f"{grams_base:,.0f} g")
+            self.g_base[2].setText(f"range {b.grams_low:,.0f}–{b.grams_high:,.0f}")
+            self.g_new[1].setText(f"{grams_new:,.0f} g")
+            self.g_new[2].setText(f"range {n.grams_low * light_gain:,.0f}–{n.grams_high * light_gain:,.0f}")
+            self.g_new[1].setStyleSheet(f"color: {p.accent};")
         else:
             self.t_yield.set("–", "after the photos are read")
+            for box in (self.g_base, self.g_new):
+                box[1].setText("–")
+                box[2].setText("after the photos are read")
 
         story = _story(change, weather_base, weather_new, base, new, grams_base, grams_new,
                        harvest_base, harvest_new, days)
@@ -258,6 +360,24 @@ class WhatIfPage(QWidget):
                        "state": {k: float(end_new[k]) for k in ("height", "leaves", "branches", "cum_gdd")},
                        "grams_base": grams_base, "grams_new": grams_new, "health": health,
                        "harvest": f"{harvest_new:%d %b}" if harvest_new is not None else "–", "story": story}
+
+
+class _Row:
+    """One line of the result table: name, value with the change, and the difference."""
+
+    def __init__(self, grid: QGridLayout, row: int, name: str):
+        grid.addWidget(label(name, "muted"), row, 0)
+        self.value = label("–", "strong")
+        self.value.setAlignment(Qt.AlignmentFlag.AlignRight)
+        grid.addWidget(self.value, row, 1)
+        self.note = label("", "caption")
+        self.note.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.note.setMinimumWidth(70)
+        grid.addWidget(self.note, row, 2)
+
+    def set(self, value: str, note: str = "") -> None:
+        self.value.setText(value)
+        self.note.setText(note)
 
 
 def _harvest(outlook, weather: pd.DataFrame) -> pd.Timestamp | None:
@@ -314,7 +434,7 @@ def _story(change, wb, wn, base, new, gb, gn, hb, hn, days) -> str:
                 why.append("cooler midday air protects pollen")
             if change.light > 0 or change.lamp_hours > 0:
                 why.append("more light fills more seed")
-            if change.light < 0:
+            if change.light < 0 or change.lamp_hours < 0:
                 why.append("less light fills less seed")
             parts.append(f"Seed yield: <b>{gn:,.0f} g</b> ({d:+.0f} g){': ' + ', '.join(why) if why else ''}.")
     return " ".join(parts)

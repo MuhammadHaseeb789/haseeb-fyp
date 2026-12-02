@@ -13,8 +13,18 @@ from .session import to_seconds
 from .widgets import Badge, label
 
 
+class Plot(pg.PlotWidget):
+    """A chart whose preferred height is its minimum height, so pages lay out at their
+    natural size (pyqtgraph's default preference is 640 × 480) and charts grow only
+    into spare room."""
+
+    def sizeHint(self):
+        from PySide6.QtCore import QSize
+        return QSize(320, max(self.minimumHeight(), 120))
+
+
 def day_plot(height: int = 220) -> pg.PlotWidget:
-    plot = pg.PlotWidget(axisItems={"bottom": pg.DateAxisItem(utcOffset=0)})
+    plot = Plot(axisItems={"bottom": pg.DateAxisItem(utcOffset=0)})
     theme.style_plot(plot)
     plot.showGrid(x=False, y=True, alpha=0.25)
     plot.setMinimumHeight(height)
@@ -27,14 +37,14 @@ def seconds(index) -> np.ndarray:
 
 
 def line(plot, index, values, colour: str, width: float = 2.2, dashed: bool = False, fill: bool = False,
-         symbol: str | None = None):
+         symbol: str | None = None, fill_level: float = 0.0):
     pen = pg.mkPen(theme.qcolor(theme.colour(colour)), width=width,
                    style=Qt.PenStyle.DashLine if dashed else Qt.PenStyle.SolidLine)
     x, y = seconds(index), np.asarray(values, dtype="float64")
     item = plot.plot(x, y, pen=pen if width > 0 else None, connect="finite")
     if fill:
         from .history_page import area_brush
-        item.setFillLevel(0)
+        item.setFillLevel(fill_level)
         item.setBrush(area_brush(theme.colour(colour)))
     if symbol:
         item.setSymbol(symbol)
@@ -53,15 +63,66 @@ def bars(plot, index, values, colour: str, alpha: float = 0.55, width_days: floa
     return item
 
 
-def today_marker(plot, day: pd.Timestamp, text: str = "Today"):
+def today_marker(plot, day: pd.Timestamp, text: str = "Today", left: bool = False):
+    """A dashed ink line with a small bold label: "now" / "today"."""
     p = theme.current()
     x = float(seconds([day])[0])
+    ink = theme.qcolor(p.tx)
+    line_colour = theme.qcolor(p.tx)
+    line_colour.setAlphaF(0.35)
     marker = pg.InfiniteLine(pos=x, angle=90, movable=False,
-                             pen=pg.mkPen(theme.qcolor(p.accent), width=1.4, style=Qt.PenStyle.DashLine),
-                             label=text, labelOpts={"position": 0.94, "color": theme.qcolor(p.accent),
-                                                    "fill": None})
+                             pen=pg.mkPen(line_colour, width=1.2, style=Qt.PenStyle.DashLine),
+                             label=text.lower() if text else text,
+                             labelOpts={"position": 0.95, "color": ink, "fill": None,
+                                        "anchors": [(1.05, 0), (1.05, 0)] if left else [(-0.05, 0), (-0.05, 0)]})
+    if text:
+        font = marker.label.textItem.font()
+        font.setBold(True)
+        font.setPixelSize(12)
+        marker.label.textItem.setFont(font)
     plot.addItem(marker)
     return marker
+
+
+def band(plot, low: float, high: float):
+    """A quiet horizontal target band (the comfortable range)."""
+    c = theme.qcolor(theme.current().tx)
+    c.setAlphaF(0.035 if not theme.is_dark() else 0.06)
+    region = pg.LinearRegionItem(values=(low, high), orientation="horizontal", movable=False, brush=c,
+                                 pen=pg.mkPen(None))
+    region.setZValue(-10)
+    plot.addItem(region)
+    return region
+
+
+def second_axis(plot: pg.PlotWidget) -> pg.ViewBox:
+    """A right-hand axis with its own view box (for a second measure in another unit);
+    made once per chart and kept in line with the chart's size."""
+    item = plot.getPlotItem()
+    box = getattr(plot, "_second_box", None)
+    if box is None:
+        box = pg.ViewBox()
+        item.showAxis("right")
+        item.scene().addItem(box)
+        item.getAxis("right").linkToView(box)
+        box.setXLink(item)
+        box.setMouseEnabled(x=False, y=False)
+        sync = lambda: box.setGeometry(item.vb.sceneBoundingRect())
+        item.vb.sigResized.connect(sync)
+        sync()
+        axis = item.getAxis("right")
+        axis.setWidth(40)
+        from PySide6.QtGui import QFont
+        font = QFont(theme.FONT_FAMILY)
+        font.setPixelSize(11)
+        axis.setTickFont(font)
+        axis.setStyle(tickLength=0, tickTextOffset=8)
+        plot._second_box = box
+    p = theme.current()
+    item.getAxis("right").setPen(pg.mkPen(None))
+    item.getAxis("right").setTextPen(pg.mkPen(theme.qcolor(p.axis)))
+    box.clear()
+    return box
 
 
 def ahead_region(plot, start: pd.Timestamp, end: pd.Timestamp):
@@ -86,7 +147,7 @@ class Tile(QFrame):
         row.addWidget(Badge(icon, colour, small=not big), 0, Qt.AlignmentFlag.AlignTop)
         text = QVBoxLayout()
         text.setSpacing(2)
-        self.name = label(name, "metricLabel")
+        self.name = label(name, "metricLabel", wrap=True)
         text.addWidget(self.name)
         value_row = QHBoxLayout()
         value_row.setSpacing(6)

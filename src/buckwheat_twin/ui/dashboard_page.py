@@ -9,9 +9,12 @@ When the Pi does not answer, the last readings stay on screen, greyed, under a
 banner that says why, when the next try is, and that the values are not current.
 A sensor missing from the Pi's answer is not shown.
 
-Under the readings, "Last 24 hours" draws the stored live readings of one
-measure (the last recorded day when there are no live readings yet), and each
-reading's sparkline starts from the stored live readings of the last day.
+Under the readings, "Last 24 hours" draws the stored live air temperature and
+humidity (the last recorded days when there are no live readings yet; 7 and 30
+days on request), and each reading's sparkline starts from the stored live
+readings of the last day. On the right: the bed (day after sowing, stage and
+plant size, with the sowing date), the plant-science numbers, and the top
+decision of the AI Decisions page.
 """
 
 from __future__ import annotations
@@ -33,8 +36,8 @@ from .live_feed import (CONNECTING, LIVE, MAX_INTERVAL, MIN_INTERVAL, OFF, REJEC
                         STOPPED, LiveFeed, age_text, received_text)
 from .session import Session
 from . import charts
-from .widgets import (FlowGrid, MetricCard, PageHeader, Ring, Segmented, card, card_title, chip, label,
-                      page_layout, repolish, set_status, status_chip)
+from .widgets import (FlowGrid, MetricCard, PageHeader, Ring, Segmented, StatusDot, card, card_title, chip,
+                      label, page_layout, repolish, set_status, status_chip)
 
 SENSOR_BY_SOURCE = {sensor.source: sensor for sensor in SENSORS}
 MAIN_GRID = ("airTemperature", "humidity", "co2", "par",
@@ -59,13 +62,15 @@ UNIT_NOTES = {
     "ec": "Soil electrical conductivity from the NPK/pH/EC probe, in microsiemens per centimetre: "
           "how much dissolved salt and fertiliser the soil water holds.",
 }
+TILE_NAMES = {"airTemperature": "Air temp", "humidity": "Humidity", "co2": "CO₂", "par": "Light (PAR)",
+              "soilTemp1": "Soil temp 1", "soilTemp2": "Soil temp 2", "soilMoisture1": "Soil moisture 1",
+              "soilMoisture2": "Soil moisture 2", "nitrogen": "N", "phosphorus": "P", "potassium": "K",
+              "ph": "pH", "ec": "EC"}
 INTERVALS = (2, 5, 10, 15, 30, 60, 120, 300)
-DAY_MEASURES = (("airTemperature", "Temperature"), ("humidity", "Humidity"), ("par", "Light"),
-                ("co2", "CO₂"))
-COMFORT = {"airTemperature": (18, 28), "humidity": (40, 80)}      # shaded on the day chart
+DAY_RANGES = (("24", "24 h", 24), ("168", "7 d", 168), ("720", "30 d", 720))
+COMFORT = (18, 28)                     # comfortable air temperature for buckwheat, shaded on the chart
 SPARK_POINTS = 96
-SIDE_WIDTH = 370
-WIDE = 1500        # narrower than this, the crop and dataset cards move below the readings
+SIDE_WIDTH = 350
 
 
 def display_value(value) -> str:
@@ -112,37 +117,31 @@ class DashboardPage(QWidget):
         layout.addWidget(self.header)
         layout.addWidget(self._build_banner())
 
-        body = QBoxLayout(QBoxLayout.Direction.LeftToRight)
-        body.setSpacing(16)
+        self.crop_state = None
+        body = QHBoxLayout()
+        body.setSpacing(18)
         self.body = body
         left = QVBoxLayout()
         left.setSpacing(16)
         self.cards: dict[str, MetricCard] = {}
-        self.grid = FlowGrid(min_width=240, max_columns=4, allowed=(4, 2, 1))
-        for source in MAIN_GRID:
+        self.grid = FlowGrid(min_width=180, max_columns=4, allowed=(4, 2, 1))
+        for source in MAIN_GRID[:4]:
             self.grid.add(self._metric(source))
         left.addWidget(self.grid)
-        self.nutrient_heading = QWidget()
-        heading = QHBoxLayout(self.nutrient_heading)
-        heading.setContentsMargins(0, 2, 0, 0)
-        heading.setSpacing(10)
-        heading.addWidget(label("Soil chemistry", "sectionTitle"))
-        heading.addWidget(label("Nutrients, pH and EC from the soil probe", "muted"))
-        heading.addStretch(1)
-        left.addWidget(self.nutrient_heading)
-        self.nutrient_grid = FlowGrid(min_width=170, max_columns=5, allowed=(5, 3, 1))
-        for source in NUTRIENTS:
-            self.nutrient_grid.add(self._metric(source))
-        left.addWidget(self.nutrient_grid)
+        self.soil_grid = FlowGrid(min_width=140, max_columns=4, allowed=(4, 2, 1))
+        for source in MAIN_GRID[4:]:
+            self.soil_grid.add(self._metric(source))
+        left.addWidget(self.soil_grid)
+        left.addWidget(self._build_chemistry())
         left.addWidget(self._build_day_chart(), 1)
         body.addLayout(left, 1)
 
-        side = QBoxLayout(QBoxLayout.Direction.TopToBottom)
+        side = QVBoxLayout()
         side.setContentsMargins(0, 0, 0, 0)
         side.setSpacing(16)
-        side.addWidget(self._build_crop(), 0, Qt.AlignmentFlag.AlignTop)
-        side.addWidget(self._build_dataset(), 0, Qt.AlignmentFlag.AlignTop)
-        side.addStretch(1)
+        side.addWidget(self._build_crop())
+        side.addWidget(self._build_science())
+        side.addWidget(self._build_decision(), 1)
         self.side, self.side_holder = side, QWidget()
         self.side_holder.setLayout(side)
         self.side_holder.setFixedWidth(SIDE_WIDTH)
@@ -159,25 +158,6 @@ class DashboardPage(QWidget):
         theme.notifier().changed.connect(self._theme_changed)
         self.refresh_live()
         self._draw_day()
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        wide = event.size().width() >= WIDE
-        if wide == (self.body.direction() == QBoxLayout.Direction.LeftToRight):
-            return
-        if wide:
-            self.body.setDirection(QBoxLayout.Direction.LeftToRight)
-            self.side.setDirection(QBoxLayout.Direction.TopToBottom)
-            self.side_holder.setFixedWidth(SIDE_WIDTH)
-            for index, factor in enumerate((0, 0, 1)):
-                self.side.setStretch(index, factor)
-        else:
-            for index, factor in enumerate((1, 1, 0)):
-                self.side.setStretch(index, factor)
-            self.body.setDirection(QBoxLayout.Direction.TopToBottom)
-            self.side.setDirection(QBoxLayout.Direction.LeftToRight)
-            self.side_holder.setMinimumWidth(0)
-            self.side_holder.setMaximumWidth(16777215)
 
     # ---- construction ----------------------------------------------------------------
 
@@ -240,113 +220,180 @@ class DashboardPage(QWidget):
 
     def _metric(self, source: str) -> MetricCard:
         sensor = SENSOR_BY_SOURCE[source]
-        metric = MetricCard(SHORT_LABELS[source], sensor.unit, theme.METRIC_ICON[source],
+        mini = source in NUTRIENTS
+        name = TILE_NAMES[source]
+        metric = MetricCard(name, sensor.unit, theme.METRIC_ICON[source],
                             theme.METRIC_COLOUR[source],
                             UNIT_NOTES.get(source, f"{sensor.label}, {sensor.device}."),
-                            compact=source not in MAIN_GRID[:4])
-        metric.context.setText(recorded_range(self.session, sensor))
-        metric.context.setToolTip("The range recorded in the dataset, for comparison.")
+                            compact=source not in MAIN_GRID[:4], mini=mini)
+        metric.context.setVisible(False)
+        metric.value.setToolTip(f"{SHORT_LABELS[source]} · recorded range {recorded_range(self.session, sensor)}")
+        metric.title.setToolTip(UNIT_NOTES.get(source, f"{SHORT_LABELS[source]}: {sensor.label}, {sensor.device}."))
         if source in UNIT_NOTES:
             metric.unit.setToolTip(UNIT_NOTES[source])
         self.cards[source] = metric
         return metric
 
+    def _build_chemistry(self) -> QWidget:
+        self.nutrient_heading, layout = card((18, 14, 18, 16), 12)
+        self.chem_state = status_chip("", "neutral")
+        self.chem_state.setVisible(False)
+        layout.addLayout(card_title("Soil chemistry", ("flask", "teal"), "Nutrients, pH and EC from the soil probe",
+                                    right=[self.chem_state]))
+        self.nutrient_grid = FlowGrid(min_width=110, max_columns=5, allowed=(5, 3, 1))
+        for source in NUTRIENTS:
+            self.nutrient_grid.add(self._metric(source))
+        layout.addWidget(self.nutrient_grid)
+        return self.nutrient_heading
+
     def _build_crop(self) -> QWidget:
-        frame, layout = card((18, 16, 18, 16), 8)
-        layout.addLayout(card_title("Buckwheat crop", ("sprout", "green")))
-        age = QHBoxLayout()
-        age.setSpacing(10)
-        self.crop_age = label("", "heroValue")
-        age.addWidget(self.crop_age, 0, Qt.AlignmentFlag.AlignBaseline)
-        self.crop_after = label("after sowing", "muted")
-        age.addWidget(self.crop_after, 0, Qt.AlignmentFlag.AlignBaseline)
-        age.addStretch(1)
-        layout.addLayout(age)
-        self.crop_note = label("", "muted", wrap=True)
-        layout.addWidget(self.crop_note)
+        frame, layout = card((18, 16, 18, 16), 10)
+        self.rig_chip = status_chip("", "neutral")
+        layout.addLayout(card_title("Buckwheat bed", ("sprout", "green"), right=[self.rig_chip]))
         row = QHBoxLayout()
-        row.setSpacing(8)
-        row.addWidget(label("Sowing date", "muted"))
+        row.setSpacing(16)
+        self.day_ring = Ring(100, 9)
+        row.addWidget(self.day_ring)
+        text = QVBoxLayout()
+        text.setSpacing(3)
+        self.crop_age = label("", "kpiValue")
+        text.addWidget(self.crop_age)
+        self.crop_after = label("", "muted", wrap=True)
+        text.addWidget(self.crop_after)
+        self.crop_note = label("", "muted", wrap=True)
+        text.addWidget(self.crop_note)
+        text.addStretch(1)
+        row.addLayout(text, 1)
+        layout.addLayout(row)
+        sowing = QHBoxLayout()
+        sowing.setSpacing(8)
         self.sowing_edit = QDateEdit()
+        self.sowing_edit.setToolTip("The day the crop was sown")
+        self.sowing_edit.setMinimumWidth(130)
         self.sowing_edit.setCalendarPopup(True)
         self.sowing_edit.setDisplayFormat("d MMM yyyy")
-        row.addWidget(self.sowing_edit, 1)
+        sowing.addWidget(self.sowing_edit, 1)
         save = QPushButton("Save")
+        save.setToolTip("Save the sowing date")
         save.clicked.connect(self._save_sowing)
-        row.addWidget(save)
-        layout.addSpacing(4)
-        layout.addLayout(row)
-        layout.addSpacing(6)
-        self.twin_button = QPushButton("  Open the 3D Digital Twin")
+        sowing.addWidget(save)
+        self.twin_button = QPushButton("  3D")
         self.twin_button.setObjectName("primary")
-        self.twin_button.setMinimumHeight(42)
+        self.twin_button.setToolTip("Open the 3D Digital Twin: the plants grow as the growth model predicts.")
         self.twin_button.clicked.connect(lambda: self.open_page.emit("twin"))
-        layout.addWidget(self.twin_button)
-        layout.addWidget(label("Walk into the 3D greenhouse: the plants grow as the growth model, "
-                               "trained on the measured plants and the greenhouse weather, predicts.",
-                               "faint", wrap=True))
+        sowing.addWidget(self.twin_button)
+        layout.addLayout(sowing)
         self._fill_crop()
         self._paint_icons()
         return frame
 
-    def _build_dataset(self) -> QWidget:
-        frame, layout = card((18, 16, 18, 16), 10)
-        layout.addLayout(card_title("Recorded dataset", ("db", "violet")))
-        readings = self.session.readings
-        facts = integrity.overview(self.session.result)
-        if len(readings):
-            row = QHBoxLayout()
-            row.setSpacing(16)
-            self.ring = Ring(86, 9)
-            self.ring.set_value(facts.completeness, availability_colour(facts.completeness))
-            row.addWidget(self.ring)
-            text = QVBoxLayout()
-            text.setSpacing(0)
-            text.addWidget(label(f"{len(readings):,}", "bigValue"))
-            first, last = facts.first, facts.last
-            span = (f"{first.day} – {last.day} {last:%b %Y}" if first.month == last.month
-                    else f"{first.day} {first:%b} – {last.day} {last:%b %Y}")
-            text.addWidget(label(f"readings · {span}", "muted"))
-            text.addWidget(label("one every five minutes", "muted"))
-            row.addLayout(text, 1)
-            layout.addLayout(row)
-            gaps = self.session.result.gaps
-            longest = f"{gaps['minutes'].max() / 60:.1f} h" if len(gaps) else "none"
-            kv = QGridLayout()
-            kv.setHorizontalSpacing(16)
-            kv.setVerticalSpacing(10)
-            facts_rows = (("Expected readings received", f"{facts.completeness:.0%}"),
-                          ("Logging gaps", f"{len(gaps)}"), ("Longest gap", longest))
-            for number, (name, value) in enumerate(facts_rows):
-                kv.addWidget(label(name, "muted"), number, 0)
-                value_label = label(value, "strong")
-                value_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-                kv.addWidget(value_label, number, 1)
-            layout.addSpacing(4)
-            layout.addLayout(kv)
-        else:
-            layout.addWidget(label("No readings were found in the sensor folder.", "muted", wrap=True))
-        layout.addSpacing(4)
-        for text, key in (("Explore growing conditions  →", "history"),
-                          ("Check data integrity  →", "integrity")):
-            link = QPushButton(text)
-            link.setObjectName("link")
-            link.setCursor(Qt.CursorShape.PointingHandCursor)
-            link.clicked.connect(lambda _=False, k=key: self.open_page.emit(k))
-            layout.addWidget(link)
+    def _build_science(self) -> QWidget:
+        frame, layout = card((18, 14, 18, 16), 10)
+        layout.addLayout(card_title("Plant science", ("leaf", "teal")))
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        self.science_tiles = {}
+        for key, name, unit in (("vpd", "VPD", "kPa"), ("dli", "DLI", "mol/m²"), ("gdd", "GDD", "°C·day")):
+            tile = QFrame()
+            tile.setObjectName("inset")
+            column = QVBoxLayout(tile)
+            column.setContentsMargins(12, 10, 12, 10)
+            column.setSpacing(2)
+            head = QHBoxLayout()
+            head.addWidget(label(name, "metricLabel"))
+            head.addStretch(1)
+            dot = StatusDot(4)
+            head.addWidget(dot)
+            column.addLayout(head)
+            value = label("–", "kpiValue")
+            column.addWidget(value)
+            column.addWidget(label(unit, "caption"))
+            row.addWidget(tile, 1)
+            self.science_tiles[key] = (value, dot, tile)
+        layout.addLayout(row)
+        return frame
+
+    def _build_decision(self) -> QWidget:
+        frame, layout = card((18, 14, 18, 16), 8)
+        self.decision_chip = status_chip("", "neutral")
+        layout.addLayout(card_title("Top decision", ("ok", "teal"), right=[self.decision_chip]))
+        self.decision_title = label("Waiting for the crop models…", "sectionTitle", wrap=True)
+        layout.addWidget(self.decision_title)
+        self.decision_why = label("", "muted", wrap=True)
+        layout.addWidget(self.decision_why)
+        self.decision_more = QFrame()
+        self.decision_more.setObjectName("inset")
+        more = QVBoxLayout(self.decision_more)
+        more.setContentsMargins(12, 9, 12, 9)
+        more.setSpacing(2)
+        more.addWidget(label("ALSO TODAY", "metricLabel"))
+        self.decision_next = label("", "muted", wrap=True)
+        more.addWidget(self.decision_next)
+        layout.addWidget(self.decision_more)
+        self.decision_more.setVisible(False)
+        layout.addStretch(1)
+        self.decisions_button = QPushButton("See all decisions")
+        self.decisions_button.clicked.connect(lambda: self.open_page.emit("decisions"))
+        layout.addWidget(self.decisions_button, 0, Qt.AlignmentFlag.AlignLeft)
         return frame
 
     def _build_day_chart(self) -> QWidget:
         frame, layout = card((18, 14, 18, 10), 6)
-        self.day_measure = Segmented([(key, text, None) for key, text in DAY_MEASURES], DAY_MEASURES[0][0])
-        self.day_measure.chosen.connect(lambda _: self._draw_day())
-        title = card_title("Last 24 hours", ("activity", "teal"), right=[self.day_measure])
+        self.day_range = Segmented([(key, text, None) for key, text, _ in DAY_RANGES], DAY_RANGES[0][0])
+        self.day_range.chosen.connect(lambda _: self._draw_day())
+        self.day_legend = label("", "", rich=True)
+        title = card_title("Last 24 hours", ("activity", "teal"), right=[self.day_legend, self.day_range])
+        self.day_title = title.title
         self.day_note = label("", "cardTitleNote")
         title.insertWidget(2, self.day_note)
         layout.addLayout(title)
-        self.day_plot = charts.day_plot(150)
+        self.day_plot = charts.day_plot(190)
         layout.addWidget(self.day_plot, 1)
         return frame
+
+    # ---- the crop models (attached once the window has built them) ------------------
+
+    def attach_crop(self, crop) -> None:
+        self.crop_state = crop
+        crop.updated.connect(self._crop_changed)
+        crop.decisions_changed.connect(self._crop_changed)
+        self._crop_changed()
+
+    def _crop_changed(self) -> None:
+        crop = self.crop_state
+        if crop is None:
+            return
+        self._fill_crop()
+        from ..analysis import science
+        summary = crop.today_summary()
+        values, _, _ = crop.latest_values()
+        t, rh = values.get("air_temp"), values.get("humidity")
+        vpd = float(science.vpd(t, rh)) if t is not None and rh is not None else None
+        states = {"vpd": (vpd, 2, science.vpd_state(vpd)[1]),
+                  "dli": (summary["dli_week"], 1, science.dli_state(summary["dli_week"])[1]
+                          if summary["dli_week"] is not None else "neutral"),
+                  "gdd": (summary["gdd"], 0, "good" if summary["gdd"] is not None else "neutral")}
+        for key, (value, digits, level) in states.items():
+            text, dot, tile = self.science_tiles[key]
+            text.setText("–" if value is None or not np.isfinite(value) else f"{value:,.{digits}f}")
+            dot.set_state({"good": "green", "warning": "amber", "critical": "red"}.get(level, "slate"), False)
+        decisions = list(getattr(crop, "decisions", []) or [])
+        order = {"critical": 0, "warning": 1, "info": 2, "good": 3}
+        decisions.sort(key=lambda d: order.get(d.level, 4))
+        if decisions:
+            top = decisions[0]
+            from .decisions_page import LEVEL_TEXT
+            set_status(self.decision_chip, LEVEL_TEXT.get(top.level, ""), top.level)
+            self.decision_chip.setVisible(True)
+            self.decision_title.setText(top.title)
+            self.decision_why.setText(" ".join(top.reasons[:2]))
+            others = [d for d in decisions[1:] if d.level in ("critical", "warning", "info")]
+            self.decision_more.setVisible(bool(others))
+            if others:
+                self.decision_next.setText(others[0].title)
+            self.decisions_button.setText(f"See all {len(decisions)} decisions")
+        else:
+            self.decision_chip.setVisible(False)
 
     def _stored_day(self) -> pd.DataFrame:
         """The stored live readings of the last 24 hours (re-read at most once a minute)."""
@@ -372,38 +419,59 @@ class DashboardPage(QWidget):
         step = max(1, len(values) // SPARK_POINTS)
         return list(values[::step]) + recent[-3:]
 
+    def _day_frame(self, hours: int) -> tuple[pd.DataFrame, str]:
+        """Stored live readings over the last `hours`; the last recorded `hours` of the
+        dataset when there are too few live ones."""
+        frame = pd.DataFrame()
+        store = getattr(self.session, "store", None)
+        if store is not None:
+            try:
+                frame = (self._stored_day() if hours == 24 else
+                         store.load_live(since=pd.Timestamp.now() - pd.Timedelta(hours=hours)))
+            except Exception:
+                frame = pd.DataFrame()
+        if "air_temp" in frame and frame["air_temp"].dropna().size >= 6:
+            return frame, "stored live readings"
+        readings, clean = self.session.readings, self.session.clean
+        if not len(readings):
+            return pd.DataFrame(), ""
+        last = readings["timestamp"].max()
+        keep = (readings["timestamp"] >= last - pd.Timedelta(hours=hours)).to_numpy()
+        recorded = clean.loc[keep].copy()
+        recorded["timestamp"] = readings.loc[keep, "timestamp"].to_numpy()
+        return recorded, f"recorded up to {last.day} {last:%b}"
+
     def _draw_day(self) -> None:
-        source = self.day_measure.current() or DAY_MEASURES[0][0]
-        sensor = SENSOR_BY_SOURCE[source]
+        key = self.day_range.current() or DAY_RANGES[0][0]
+        name, hours = next((text, h) for k, text, h in DAY_RANGES if k == key)
+        self.day_title.setText({24: "Last 24 hours", 168: "Last 7 days", 720: "Last 30 days"}[hours])
         plot = self.day_plot
         plot.clear()
-        frame = self._stored_day()
-        if sensor.name in frame and frame[sensor.name].dropna().size >= 6:
-            times, values = frame["timestamp"], frame[sensor.name]
-            self.day_note.setText(f"{sensor.unit} · stored live readings")
-        else:
-            readings, clean = self.session.readings, self.session.clean
-            if not len(readings) or sensor.name not in clean:
-                self.day_note.setText("No readings yet")
-                return
-            last = readings["timestamp"].max()
-            keep = readings["timestamp"] >= last - pd.Timedelta(hours=24)
-            times, values = readings.loc[keep, "timestamp"], clean.loc[keep, sensor.name]
-            self.day_note.setText(f"{sensor.unit} · last recorded day, {last.day} {last:%b}")
-        band = COMFORT.get(source)
-        if band is not None:
+        box = charts.second_axis(plot)
+        p = theme.current()
+        self.day_legend.setText(theme.legend_html([("Temperature °C", p.accent), ("Humidity %", p.slate)]))
+        frame, note = self._day_frame(hours)
+        self.day_note.setText(note)
+        if frame.empty or "air_temp" not in frame:
+            return
+        times = pd.DatetimeIndex(frame["timestamp"])
+        temps = frame["air_temp"].to_numpy(dtype="float64")
+        finite = temps[np.isfinite(temps)]
+        low = float(np.floor(min(finite.min(), COMFORT[0]) - 2)) if finite.size else 0.0
+        high = float(np.ceil(max(finite.max(), COMFORT[1]) + 2)) if finite.size else 40.0
+        charts.band(plot, *COMFORT)
+        charts.line(plot, times, temps, "teal", fill=True, fill_level=low)
+        plot.setYRange(low, high, padding=0)
+        if "humidity" in frame:
             import pyqtgraph as pg
-            shade = theme.qcolor(theme.current().accent)
-            shade.setAlphaF(0.06)
-            region = pg.LinearRegionItem(values=band, orientation="horizontal", movable=False, brush=shade,
-                                         pen=pg.mkPen(None))
-            region.setZValue(-10)
-            plot.addItem(region)
-        charts.line(plot, pd.DatetimeIndex(times), np.asarray(values, dtype="float64"), "teal", fill=True)
+            pen = pg.mkPen(theme.qcolor(p.slate), width=2, style=Qt.PenStyle.DashLine)
+            box.addItem(pg.PlotDataItem(charts.seconds(times), frame["humidity"].to_numpy(dtype="float64"),
+                                        pen=pen, connect="finite"))
+            box.setYRange(0, 100, padding=0.02)
 
     def _paint_icons(self) -> None:
         p = theme.current()
-        self.twin_button.setIcon(icons.icon("box", p.on_accent, size=17))
+        self.twin_button.setIcon(icons.icon("box", p.on_accent, size=16))
         self.retry_button.setIcon(icons.icon("refresh", p.tx2, size=15))
 
     # ---- the crop (manual data) ------------------------------------------------------
@@ -415,19 +483,25 @@ class DashboardPage(QWidget):
                                                if len(readings) else pd.Timestamp(date.today()))
         self.sowing_edit.setDate(QDate(shown.year, shown.month, shown.day))
         if sown is None:
-            self.crop_age.setText("Not set")
-            self.crop_after.setVisible(False)
-            self.crop_note.setText("Enter the day the crop was sown.")
+            self.day_ring.set_value(0, "teal", "–", "days")
+            self.crop_age.setText("Sowing date not set")
+            self.crop_after.setText("Enter the day the crop was sown.")
+            self.crop_note.setText("")
             return
         today = (pd.Timestamp(date.today()) - sown).days
-        self.crop_age.setText(f"Day {today}")
-        self.crop_after.setVisible(True)
-        note = f"Sown on {sown:%d %B %Y}."
-        if len(readings):
-            first = self.session.days_after_sowing(readings["timestamp"].min())
-            last = self.session.days_after_sowing(readings["timestamp"].max())
-            note += f" The recorded dataset covers day {first} to day {last}."
-        self.crop_note.setText(note.replace("day -", "day −"))
+        summary = self.crop_state.today_summary() if self.crop_state is not None else {}
+        harvest = summary.get("harvest")
+        season = (harvest - sown).days if harvest is not None else 75
+        self.day_ring.set_value(today / max(season, 1), "teal", f"{today}", "days")
+        self.crop_age.setText(summary.get("stage") or f"Day {today}")
+        sown_text = f"Sown {sown.day} {sown:%b}"
+        self.crop_after.setText(f"{sown_text} · harvest about {harvest.day} {harvest:%b}"
+                                if harvest is not None else sown_text)
+        if summary.get("height") is not None:
+            self.crop_note.setText(f"{summary['height']:.1f} in · {summary['leaves']:.1f} leaves · "
+                                   f"{summary['branches']:.1f} branches")
+        else:
+            self.crop_note.setText(f"Day {today} after sowing")
 
     def _save_sowing(self) -> None:
         chosen = self.sowing_edit.date()
@@ -454,6 +528,8 @@ class DashboardPage(QWidget):
             dialog.deleteLater()
 
     def refresh_live(self) -> None:
+        online = self.feed.state == LIVE and not self.feed.stale
+        set_status(self.rig_chip, "Rig online" if online else "Rig offline", "good" if online else "warning")
         snapshot = self.feed.last_snapshot
         if snapshot is not None:
             self.show_snapshot(snapshot)
@@ -531,17 +607,30 @@ class DashboardPage(QWidget):
             numeric = isinstance(item.value, (int, float)) and not isinstance(item.value, bool)
             metric.set_value(display_value(item.value) if item.state != STATE_MISSING else "No value",
                              stale or item.state != STATE_OK)
-            metric.value.setToolTip(f"Exact value received: {item.text}")
+            metric.value.setToolTip(f"{SHORT_LABELS[source]}: {item.text} {SENSOR_BY_SOURCE[source].unit} "
+                                    f"(exact value received) · recorded range "
+                                    f"{recorded_range(self.session, SENSOR_BY_SOURCE[source])}")
             metric.spark.set_values(self._spark_values(source))
             flag, level = self._flag(source, item, numeric)
             metric.set_flag(flag, level)
             metric.flag.setToolTip(self._flag_sentence(source, item, flag) if flag else "")
             metric.time.setText(received_text(snapshot.received))
-            metric.time_dot.setVisible(True)
+            metric.time_dot.setVisible(not metric.compact)
             metric.time_dot.set_state("amber" if stale else "green", False)
         self.nutrient_heading.setVisible(any(source in present for source in NUTRIENTS))
         self.grid.relayout()
+        self.soil_grid.relayout()
         self.nutrient_grid.relayout()
+        ec = snapshot.by_source("ec") if "ec" in present else None
+        if ec is not None and isinstance(ec.value, (int, float)) and not isinstance(ec.value, bool) \
+                and ec.state == STATE_OK:
+            text, level = (("EC low · feed lightly", "warning") if ec.value < 100 else
+                           ("EC high · flush with water", "warning") if ec.value > 2500 else
+                           ("In range", "good"))
+            set_status(self.chem_state, text, level)
+            self.chem_state.setVisible(True)
+        else:
+            self.chem_state.setVisible(False)
         self.summary.setText(self._summary(snapshot))
         if not getattr(self, "_day_drawn", False):
             self._day_drawn = True

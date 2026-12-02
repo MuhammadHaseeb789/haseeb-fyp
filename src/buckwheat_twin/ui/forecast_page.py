@@ -1,10 +1,12 @@
 """Climate Outlook: forecasts of the greenhouse climate from models trained on
 the recorded data.
 
-The Outlook tab shows, for each forecast measurement, what is expected 1 and
-3 hours ahead, the model that made each forecast, its usual error on test days
-it never saw, and whether it beat a simple guess (repeating the last value,
-or the average for that time of day). The other tabs show how every model did.
+The Outlook tab shows one card per forecast measurement: the newest reading,
+the last day recorded and the day ahead (the typical day with its usual error),
+the model forecasts 1 and 3 hours ahead with their usual error on test days the
+models never saw, and whether they beat a simple guess (repeating the last
+value, or the average for that time of day). Beside them, the accuracy of the
+best model per measurement. The other tabs show how every model did.
 
 Nothing here changes the models: the page shows what evaluate.py and
 forward.py stored. The forecasts start from the end of the recorded data,
@@ -25,6 +27,7 @@ from ..ml import dataset
 from ..ml.evaluate import evaluate, summary_sentence
 from ..ml.forward import ForwardForecast, forward_forecast
 from ..ml.models import MODEL_BY_KEY, deep_learning_available
+from . import charts
 from . import icons, theme
 from .history_page import area_brush
 from .session import Session, to_seconds, with_breaks
@@ -127,62 +130,49 @@ def _alpha(colour: str, alpha: float) -> QColor:
 
 
 class OutlookCard(Card):
-    """One measurement's forecasts. Click to draw it in the chart below."""
+    """One measurement: the newest value, the next hours, and a chart of the last day
+    recorded and the day ahead. Click to open its model results."""
     chosen = Signal(str)
 
     def __init__(self, target: str):
         super().__init__()
         self.target = target
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumWidth(300)
+        self.setMinimumWidth(360)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 10)
-        layout.setSpacing(0)
+        layout.setContentsMargins(18, 16, 18, 12)
+        layout.setSpacing(6)
         self.verdict = status_chip("", "neutral")
-        layout.addLayout(card_title(dataset.TARGETS[target][0], TARGET_BADGES[target],
-                                    right=[self.verdict]))
-        layout.addSpacing(8)
-        self.rows = QVBoxLayout()
-        self.rows.setSpacing(0)
-        layout.addLayout(self.rows)
-        layout.addStretch(1)
+        name, unit = dataset.TARGETS[target]
+        layout.addLayout(card_title(name, TARGET_BADGES[target], right=[self.verdict]))
+        value_row = QHBoxLayout()
+        value_row.setSpacing(6)
+        self.value = label("–", "bigValue")
+        value_row.addWidget(self.value, 0, Qt.AlignmentFlag.AlignBaseline)
+        self.unit = label(f"{unit} now", "metricUnit")
+        value_row.addWidget(self.unit, 0, Qt.AlignmentFlag.AlignBaseline)
+        value_row.addStretch(1)
+        self.ahead = label("", "muted", rich=True)
+        value_row.addWidget(self.ahead, 0, Qt.AlignmentFlag.AlignBaseline)
+        layout.addLayout(value_row)
+        self.plot = charts.Plot(axisItems={"bottom": pg.DateAxisItem(utcOffset=0)})
+        self.plot.setMinimumHeight(200)
+        self.plot.setMouseEnabled(x=False, y=False)
+        self.plot.showGrid(x=False, y=True)
+        theme.style_plot(self.plot)
+        layout.addWidget(self.plot, 1)
+        self.legend = label("", "", rich=True)
+        layout.addWidget(self.legend)
+        self.plot.scene().sigMouseClicked.connect(lambda event: self.chosen.emit(self.target))
 
     def set_rows(self, rows: list[dict]) -> None:
-        clear_layout(self.rows)
+        """The model forecasts as one short line: 'In 1 h 23.5 · In 3 h 24.1'."""
         p = theme.current()
-        for row in rows:
-            frame = QFrame()
-            frame.setObjectName("forecastRow")
-            frame.setStyleSheet(f"#forecastRow {{ border-top: 1px solid {theme.qss(p.line)}; }}")
-            line = QHBoxLayout(frame)
-            line.setContentsMargins(0, 10, 0, 10)
-            line.setSpacing(12)
-            when_box = QWidget()
-            when_box.setFixedWidth(56)
-            when = QVBoxLayout(when_box)
-            when.setContentsMargins(0, 0, 0, 0)
-            when.setSpacing(0)
-            when.addWidget(label(row["ahead"], "strong"))
-            when.addWidget(label(row["time"], "faint"))
-            line.addWidget(when_box, 0, Qt.AlignmentFlag.AlignTop)
-            body = QVBoxLayout()
-            body.setSpacing(4)
-            top = QHBoxLayout()
-            top.setSpacing(6)
-            top.addWidget(label(row["value"], "kpiValue"), 0, Qt.AlignmentFlag.AlignBaseline)
-            top.addWidget(label(row["unit"], "muted"), 0, Qt.AlignmentFlag.AlignBaseline)
-            top.addStretch(1)
-            top.addWidget(label(row["error"], "strong"), 0, Qt.AlignmentFlag.AlignBaseline)
-            body.addLayout(top)
-            bottom = QHBoxLayout()
-            bottom.setSpacing(8)
-            bottom.addWidget(label(row["model"], "caption", wrap=True), 1)
-            verdict = status_chip(row["verdict"], row["level"])
-            verdict.setToolTip(row["why"])
-            bottom.addWidget(verdict, 0, Qt.AlignmentFlag.AlignTop)
-            body.addLayout(bottom)
-            line.addLayout(body, 1)
-            self.rows.addWidget(frame)
+        self.rows_data = rows
+        self.ahead.setText(" &nbsp;·&nbsp; ".join(
+            f"{row['ahead']} <b style='color:{p.tx}'>{row['value']}</b>" for row in rows))
+        self.ahead.setToolTip("\n".join(f"{row['ahead']} ({row['time']}): {row['value']} {row['unit']} "
+                                         f"{row['error']} · {row['model']} · {row['verdict']}" for row in rows))
 
     def mouseReleaseEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -266,7 +256,7 @@ class ForecastPage(QWidget):
 
     @staticmethod
     def _chart() -> pg.PlotWidget:
-        plot = pg.PlotWidget(axisItems={"bottom": pg.DateAxisItem(utcOffset=0)})
+        plot = charts.Plot(axisItems={"bottom": pg.DateAxisItem(utcOffset=0)})
         plot.setMouseEnabled(x=True, y=False)
         plot.showGrid(x=False, y=True)
         theme.style_plot(plot)
@@ -275,49 +265,34 @@ class ForecastPage(QWidget):
 
     def _build_forward(self) -> QWidget:
         page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 16, 0, 0)
-        layout.setSpacing(16)
-        self.cards_grid = FlowGrid(min_width=355, max_columns=4, allowed=(4, 2, 1))
+        body = QHBoxLayout(page)
+        body.setContentsMargins(0, 16, 0, 0)
+        body.setSpacing(18)
+        self.cards_grid = FlowGrid(min_width=360, max_columns=2, allowed=(2, 1))
         self.outlook_cards: dict[str, OutlookCard] = {}
         for target in dataset.TARGETS:
             outlook = OutlookCard(target)
             outlook.chosen.connect(self._choose_target)
             self.cards_grid.add(outlook)
             self.outlook_cards[target] = outlook
-        layout.addWidget(self.cards_grid)
-
-        self.outlook_body = QBoxLayout(QBoxLayout.Direction.LeftToRight)
-        self.outlook_body.setSpacing(16)
-        frame, chart_layout = card((18, 16, 18, 12), 6, shadow=False)
-        top = QHBoxLayout()
-        top.setSpacing(10)
-        self.forward_title = label("", "cardTitle", wrap=True, rich=True)
-        top.addWidget(self.forward_title, 1)
-        top.addWidget(label("Measurement", "muted"))
-        self.target_box = QComboBox()
-        self.target_box.setMinimumWidth(190)
+        body.addWidget(self.cards_grid, 1)
+        # the measurement shown on the "How accurate" tab (chosen by clicking a card)
+        self.target_box = QComboBox(page)
+        self.target_box.setVisible(False)
         for key, (name, _) in dataset.TARGETS.items():
             self.target_box.addItem(name, key)
         self.target_box.currentIndexChanged.connect(self._show_selection)
-        top.addWidget(self.target_box)
-        chart_layout.addLayout(top)
-        self.forward_legend = label("", "", rich=True)
-        chart_layout.addWidget(self.forward_legend)
-        self.forward_plot = self._chart()
-        self.forward_plot.setMinimumHeight(200)
-        chart_layout.addWidget(self.forward_plot, 1)
-        self.outlook_body.addWidget(frame, 1)
 
-        frame, side = card((18, 16, 18, 16), 10)
-        self.accuracy_period = label("", "cardTitleNote")
-        title = card_title("Model accuracy", ("gauge", "violet"))
-        title.insertWidget(2, self.accuracy_period)
-        side.addLayout(title)
+        frame, side = card((20, 16, 20, 18), 10)
+        self.accuracy_period = label("", "cardTitleNote", wrap=True)
+        side.addLayout(card_title("Model accuracy", ("gauge", "teal")))
+        side.addWidget(self.accuracy_period)
         self.accuracy_grid = QGridLayout()
         self.accuracy_grid.setHorizontalSpacing(0)
         self.accuracy_grid.setVerticalSpacing(0)
         side.addLayout(self.accuracy_grid)
+        side.addWidget(label("\"Error\" is the typical gap between the forecast and the reading on test "
+                             "days the models never saw.", "muted", wrap=True))
         self.three_hour = QFrame()
         self.three_hour.setObjectName("bannerWarning")
         note_row = QHBoxLayout(self.three_hour)
@@ -330,11 +305,21 @@ class ForecastPage(QWidget):
         self.three_hour_text = label("", "", wrap=True, rich=True)
         note_row.addWidget(self.three_hour_text, 1)
         side.addWidget(self.three_hour)
+        for title, attribute in (("MODEL", "model_note"), ("LAST UPDATE", "update_note")):
+            box = QFrame()
+            box.setObjectName("inset")
+            column = QVBoxLayout(box)
+            column.setContentsMargins(14, 10, 14, 10)
+            column.setSpacing(3)
+            column.addWidget(label(title, "metricLabel"))
+            text = label("", "muted", wrap=True)
+            column.addWidget(text)
+            setattr(self, attribute, text)
+            side.addWidget(box)
         side.addStretch(1)
         self.side_holder = frame
-        frame.setFixedWidth(460)
-        self.outlook_body.addWidget(frame)
-        layout.addLayout(self.outlook_body, 1)
+        frame.setFixedWidth(360)
+        body.addWidget(frame)
         return page
 
     def _build_detail(self) -> QWidget:
@@ -398,17 +383,6 @@ class ForecastPage(QWidget):
         self.three_hour_icon.setStyleSheet(f"background: {theme.tint(p.amber, .18)}; border-radius: 9px;")
         self.three_hour_icon.setPixmap(icons.pixmap("alert", p.amber, 16))
 
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        wide = event.size().width() >= WIDE
-        self.outlook_body.setDirection(QBoxLayout.Direction.LeftToRight if wide
-                                       else QBoxLayout.Direction.TopToBottom)
-        if wide:
-            self.side_holder.setFixedWidth(460)
-        else:
-            self.side_holder.setMinimumWidth(0)
-            self.side_holder.setMaximumWidth(16777215)
-
     # ---- loading and showing results --------------------------------------------
 
     def reload(self) -> None:
@@ -462,6 +436,7 @@ class ForecastPage(QWidget):
 
     def _choose_target(self, target: str) -> None:
         self.target_box.setCurrentIndex(self.target_box.findData(target))
+        self.tabs.setCurrentIndex(1)                 # its model results
 
     def _fill_summary(self) -> None:
         rows = []
@@ -510,25 +485,33 @@ class ForecastPage(QWidget):
         clear_layout(self.accuracy_grid)
         p = theme.current()
         line = f"border-bottom: 1px solid {theme.qss(p.line)};"
-        headers = ("Measurement", "Best model (1 h)", "1 h error", "3 h error")
+        headers = ("Measurement", "1 h error", "3 h error")
         for column, text in enumerate(headers):
-            cell = label(text, "caption")
-            cell.setStyleSheet(f"padding: 8px 6px; {line}")
-            if column >= 2:
+            cell = label(text.upper(), "metricLabel")
+            cell.setStyleSheet(f"padding: 8px 4px; {line}")
+            if column >= 1:
                 cell.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.accuracy_grid.addWidget(cell, 0, column)
         for number, row in enumerate(self.accuracy.itertuples(), start=1):
             last = number == len(self.accuracy)
-            for column, text in enumerate((row.measurement, row.model, row.e1, row.e3)):
+            for column, text in enumerate((row.measurement, row.e1, row.e3)):
                 cell = label(text, "strong" if column == 0 else "")
-                cell.setStyleSheet(f"padding: 9px 6px; font-size: 13px; {'' if last else line}")
-                if column >= 2:
+                cell.setStyleSheet(f"padding: 9px 4px; font-size: 13px; {'' if last else line}")
+                if column >= 1:
                     cell.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                if column == 0:
+                    cell.setToolTip(f"Best model at 1 h: {row.model}")
                 self.accuracy_grid.addWidget(cell, number, column)
+        models = sorted({r.model for r in self.accuracy.itertuples() if r.model != "–"})
+        self.model_note.setText(("Best models on the test days: " + ", ".join(models) + ". Trained on the "
+                                 "recorded readings and retrained with every new run.") if models else
+                                "Not trained yet.")
         self.accuracy_grid.setColumnStretch(0, 1)
         tooltip = "Most accurate model at 3 h:\n" + "\n".join(tips) if tips else ""
         for index in range(self.accuracy_grid.count()):
-            self.accuracy_grid.itemAt(index).widget().setToolTip(tooltip)
+            widget = self.accuracy_grid.itemAt(index).widget()
+            if not widget.toolTip():
+                widget.setToolTip(tooltip)
         verdicts = [trust(metrics, target, dataset.HORIZONS_HOURS[-1])[1]
                     for target in dataset.TARGETS] if not metrics.empty else []
         weak = bool(verdicts) and all(level != "good" for level in verdicts)
@@ -617,12 +600,16 @@ class ForecastPage(QWidget):
     # ---- the outlook ---------------------------------------------------------------
 
     def _fill_cards(self) -> None:
-        forward, selected = self._forward, self.target_box.currentData()
+        forward = self._forward
+        origin = forward.origin if forward is not None else None
+        self.update_note.setText(f"Forecasting from {origin.day} {origin:%b %Y, %H:%M}" if origin is not None
+                                 else "No forecast yet")
         for target, outlook in self.outlook_cards.items():
-            outlook.set_selected(target == selected)
             unit = dataset.TARGETS[target][1]
-            points = (forward.part(target, "model") if forward is not None and forward.origin
+            points = (forward.part(target, "model") if forward is not None and origin
                       is not None else pd.DataFrame())
+            recent = forward.part(target, "recent") if forward is not None else pd.DataFrame()
+            outlook.value.setText(value_text(float(recent["actual"].iloc[-1]), unit) if len(recent) else "–")
             if points.empty:
                 outlook.set_rows([])
                 set_status(outlook.verdict, "Not trained" if forward is None else "Not enough data",
@@ -640,78 +627,63 @@ class ForecastPage(QWidget):
             if all(level == "good" for level in levels):
                 set_status(outlook.verdict, "Beats simple guess", "good")
             elif all(level != "good" for level in levels):
-                set_status(outlook.verdict, "No better than simple guess", "neutral")
+                set_status(outlook.verdict, "Typical-day guide", "neutral")
             else:
-                set_status(outlook.verdict, "Mixed", "neutral")
+                set_status(outlook.verdict, "1 h beats simple guess", "good")
 
     def _draw_forward(self) -> None:
-        target = self.target_box.currentData()
-        plot = self.forward_plot
-        plot.clear()
         forward = self._forward
-        name, unit = dataset.TARGETS[target]
         p = theme.current()
-        if forward is None or forward.origin is None or forward.values.empty:
-            self.forward_title.setText(name)
-            self.forward_legend.setText(" ".join(forward.notes) if forward is not None else "")
-            return
-        origin_time = forward.origin
-        self.forward_title.setText(
-            f"{name}: recorded and forecast "
-            f"{theme.quiet(f'{unit} · 24 h before and after {origin_time.day} {origin_time:%b %H:%M}')}")
-        keys = (("Recorded", p.blue, "&#9644;"), ("Model forecast ± usual error", p.orange, "&#9679;"),
-                ("Typical day ± usual error", p.slate, "&#9632;"))
-        self.forward_legend.setText("&nbsp;&nbsp;&nbsp;&nbsp;".join(
-            f'<span style="color:{theme.qcolor(c).name()}">{mark}</span> '
-            f'<span style="color:{p.mu}; font-size:12px">{text}</span>' for text, c, mark in keys))
         step = pd.Timedelta(dataset.STEP).total_seconds()
-        origin = to_seconds(pd.Series([origin_time]))[0]
-
-        typical = forward.part(target, "typical")
-        if len(typical):
-            x = to_seconds(typical["time"])
-            value = typical["value"].to_numpy(dtype="float64")
-            error = typical["error"].to_numpy(dtype="float64")
-            upper = pg.PlotDataItem(x, value + error, pen=pg.mkPen(None))
-            lower = pg.PlotDataItem(x, value - error, pen=pg.mkPen(None))
-            plot.addItem(upper)
-            plot.addItem(lower)
-            plot.addItem(pg.FillBetweenItem(upper, lower, brush=pg.mkBrush(_alpha(p.slate, 0.2))))
-            plot.plot(x, value, pen=pg.mkPen(theme.qcolor(p.slate), width=1.5, style=Qt.DashLine))
-
-        recorded = pd.concat([forward.part(target, "recent")[["time", "actual"]],
-                              typical[["time", "actual"]].dropna()]).sort_values("time")
-        if len(recorded):
-            x, y = with_breaks(to_seconds(recorded["time"]),
-                               recorded["actual"].to_numpy(dtype="float64"), step)
-            finite = y[y == y]
-            fill = ({"fillLevel": float(finite.min()), "fillBrush": area_brush(p.blue)}
-                    if len(finite) else {})
-            plot.plot(x, y, pen=pg.mkPen(theme.qcolor(p.blue), width=2.2), connect="finite", **fill)
-
-        points = forward.part(target, "model")
-        if len(points):
-            x = to_seconds(points["time"])
-            y = points["value"].to_numpy(dtype="float64")
-            error = points["error"].to_numpy(dtype="float64")
-            plot.addItem(pg.ErrorBarItem(x=x, y=y, height=2 * error, beam=step * 1.5,
-                                         pen=pg.mkPen(theme.qcolor(p.orange), width=2)))
-            tips = [f"{t.day} {t:%b %H:%M} · in {h} h\n{value_text(v, unit)} {unit} ±{e:.2f}\n"
-                    f"{MODEL_BY_KEY[m].name}"
-                    for t, h, v, e, m in zip(points["time"], points["horizon_hours"], y, error,
-                                             points["model"])]
-            scatter = pg.ScatterPlotItem(x=x, y=y, size=12, brush=pg.mkBrush(theme.qcolor(p.orange)),
-                                         pen=pg.mkPen("#ffffff", width=2), hoverable=True,
-                                         data=tips, tip=lambda x, y, data: data)
-            plot.addItem(scatter)
-
-        divider = pg.InfiniteLine(pos=origin, angle=90, movable=False,
-                                  pen=pg.mkPen(_alpha(p.tx, 0.6), width=1, style=Qt.DashLine),
-                                  label="Recorded  |  Forecast",
-                                  labelOpts={"position": 0.97, "color": theme.qcolor(p.tx2),
-                                             "fill": pg.mkBrush(theme.qcolor(p.card))})
-        plot.addItem(divider, ignoreBounds=True)
-        plot.enableAutoRange()
+        for target, outlook in self.outlook_cards.items():
+            plot = outlook.plot
+            plot.clear()
+            outlook.legend.setText(theme.legend_html([("Recorded", p.accent), ("Model forecast", p.accent2),
+                                                      ("Typical day ± usual error", p.slate)]))
+            if forward is None or forward.origin is None or forward.values.empty:
+                continue
+            name, unit = dataset.TARGETS[target]
+            origin = to_seconds(pd.Series([forward.origin]))[0]
+            typical = forward.part(target, "typical")
+            lows = []
+            if len(typical):
+                x = to_seconds(typical["time"])
+                value = typical["value"].to_numpy(dtype="float64")
+                error = typical["error"].to_numpy(dtype="float64")
+                upper = pg.PlotDataItem(x, value + error, pen=pg.mkPen(None))
+                lower = pg.PlotDataItem(x, value - error, pen=pg.mkPen(None))
+                plot.addItem(upper)
+                plot.addItem(lower)
+                plot.addItem(pg.FillBetweenItem(upper, lower, brush=pg.mkBrush(_alpha(p.slate, 0.16))))
+                plot.plot(x, value, pen=pg.mkPen(theme.qcolor(p.slate), width=1.6, style=Qt.DashLine))
+                lows.append(float((value - error).min()))
+            recorded = pd.concat([forward.part(target, "recent")[["time", "actual"]],
+                                  typical[["time", "actual"]].dropna()]).sort_values("time")
+            if len(recorded):
+                x, y = with_breaks(to_seconds(recorded["time"]),
+                                   recorded["actual"].to_numpy(dtype="float64"), step)
+                finite = y[y == y]
+                if len(finite):
+                    lows.append(float(finite.min()))
+                floor = min(lows) if lows else 0.0
+                plot.plot(x, y, pen=pg.mkPen(theme.qcolor(p.accent), width=2.2), connect="finite",
+                          fillLevel=floor, fillBrush=area_brush(p.accent))
+            points = forward.part(target, "model")
+            if len(points):
+                x = to_seconds(points["time"])
+                y = points["value"].to_numpy(dtype="float64")
+                error = points["error"].to_numpy(dtype="float64")
+                plot.addItem(pg.ErrorBarItem(x=x, y=y, height=2 * error, beam=step * 1.5,
+                                             pen=pg.mkPen(theme.qcolor(p.accent2), width=2)))
+                tips = [f"{t.day} {t:%b %H:%M} · in {h} h\n{value_text(v, unit)} {unit} ±{e:.2f}\n"
+                        f"{MODEL_BY_KEY[m].name}"
+                        for t, h, v, e, m in zip(points["time"], points["horizon_hours"], y, error,
+                                                 points["model"])]
+                plot.addItem(pg.ScatterPlotItem(x=x, y=y, size=11, brush=pg.mkBrush(theme.qcolor(p.accent2)),
+                                                pen=pg.mkPen(theme.qcolor(p.card), width=2), hoverable=True,
+                                                data=tips, tip=lambda x, y, data: data))
+            charts.today_marker(plot, forward.origin, "now")
+            plot.enableAutoRange()
 
     def _theme_changed(self) -> None:
         self._paint_icons()

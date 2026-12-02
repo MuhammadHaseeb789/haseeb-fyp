@@ -1190,9 +1190,29 @@ function frame() {
   else {
     renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
+    if (EMBED) hideCoveredCards();
   }
 }
 requestAnimationFrame(frame);
+
+// In the application the glass panels float over the scene: sensor cards that would
+// sit under a panel, or on another card, are hidden until the view moves.
+function hideCoveredCards() {
+  const panels = [...document.querySelectorAll('.panel')]
+    .filter((p) => p.getClientRects().length && getComputedStyle(p).visibility !== 'hidden')
+    .map((p) => p.getBoundingClientRect());
+  const placed = [];
+  for (const c of cardObjs) {
+    const el = c.inner;
+    if (!c.el.isConnected || c.el.style.display === 'none') continue;
+    el.style.visibility = 'visible';
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;
+    const hit = (b) => r.left < b.right + 6 && r.right > b.left - 6 && r.top < b.bottom + 6 && r.bottom > b.top - 6;
+    if (panels.some(hit) || placed.some(hit)) el.style.visibility = 'hidden';
+    else placed.push(r);
+  }
+}
 
 
 // ---------------------------------------------------------------- Phone VR (Gear VR)
