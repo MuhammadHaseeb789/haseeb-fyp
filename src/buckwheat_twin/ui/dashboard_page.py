@@ -8,14 +8,20 @@ entered sowing date, and says which. Nothing is estimated here.
 When the Pi does not answer, the last readings stay on screen, greyed, under a
 banner that says why, when the next try is, and that the values are not current.
 A sensor missing from the Pi's answer is not shown.
+
+Under the readings, "Last 24 hours" draws the stored live readings of one
+measure (the last recorded day when there are no live readings yet), and each
+reading's sparkline starts from the stored live readings of the last day.
 """
 
 from __future__ import annotations
 
+import time
 from datetime import date
 
+import numpy as np
 import pandas as pd
-from PySide6.QtCore import QDate, Qt, Signal
+from PySide6.QtCore import QDate, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QBoxLayout, QComboBox, QDateEdit, QDialog, QFrame, QGridLayout, QHBoxLayout,
                                QPushButton, QVBoxLayout, QWidget)
 
@@ -26,8 +32,9 @@ from . import icons, theme
 from .live_feed import (CONNECTING, LIVE, MAX_INTERVAL, MIN_INTERVAL, OFF, REJECTED, RETRYING,
                         STOPPED, LiveFeed, age_text, received_text)
 from .session import Session
-from .widgets import (FlowGrid, MetricCard, PageHeader, Ring, card, card_title, chip, label, page_layout,
-                      repolish, set_status, status_chip)
+from . import charts
+from .widgets import (FlowGrid, MetricCard, PageHeader, Ring, Segmented, card, card_title, chip, label,
+                      page_layout, repolish, set_status, status_chip)
 
 SENSOR_BY_SOURCE = {sensor.source: sensor for sensor in SENSORS}
 MAIN_GRID = ("airTemperature", "humidity", "co2", "par",
@@ -53,6 +60,10 @@ UNIT_NOTES = {
           "how much dissolved salt and fertiliser the soil water holds.",
 }
 INTERVALS = (2, 5, 10, 15, 30, 60, 120, 300)
+DAY_MEASURES = (("airTemperature", "Temperature"), ("humidity", "Humidity"), ("par", "Light"),
+                ("co2", "CO₂"))
+COMFORT = {"airTemperature": (18, 28), "humidity": (40, 80)}      # shaded on the day chart
+SPARK_POINTS = 96
 SIDE_WIDTH = 370
 WIDE = 1500        # narrower than this, the crop and dataset cards move below the readings
 
@@ -77,7 +88,7 @@ def recorded_range(session: Session, sensor) -> str:
 
 def availability_colour(share: float) -> str:
     """The reference's availability scale: ≥95 % green, 50–95 % amber, below 50 % red."""
-    return "green" if share >= 0.95 else "amber" if share >= 0.5 else "red"
+    return "teal" if share >= 0.95 else "amber" if share >= 0.5 else "red"
 
 
 class DashboardPage(QWidget):
@@ -123,7 +134,7 @@ class DashboardPage(QWidget):
         for source in NUTRIENTS:
             self.nutrient_grid.add(self._metric(source))
         left.addWidget(self.nutrient_grid)
-        left.addStretch(1)
+        left.addWidget(self._build_day_chart(), 1)
         body.addLayout(left, 1)
 
         side = QBoxLayout(QBoxLayout.Direction.TopToBottom)
@@ -138,10 +149,16 @@ class DashboardPage(QWidget):
         body.addWidget(self.side_holder)
         layout.addLayout(body, 1)
 
+        self._stored: tuple[float, pd.DataFrame] | None = None
+        self._day_timer = QTimer(self)
+        self._day_timer.setInterval(60_000)
+        self._day_timer.timeout.connect(self._draw_day)
+        self._day_timer.start()
         feed.changed.connect(self.refresh_live)
         feed.ticked.connect(self._tick)
         theme.notifier().changed.connect(self._theme_changed)
         self.refresh_live()
+        self._draw_day()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -225,7 +242,8 @@ class DashboardPage(QWidget):
         sensor = SENSOR_BY_SOURCE[source]
         metric = MetricCard(SHORT_LABELS[source], sensor.unit, theme.METRIC_ICON[source],
                             theme.METRIC_COLOUR[source],
-                            UNIT_NOTES.get(source, f"{sensor.label}, {sensor.device}."))
+                            UNIT_NOTES.get(source, f"{sensor.label}, {sensor.device}."),
+                            compact=source not in MAIN_GRID[:4])
         metric.context.setText(recorded_range(self.session, sensor))
         metric.context.setToolTip("The range recorded in the dataset, for comparison.")
         if source in UNIT_NOTES:
@@ -317,6 +335,71 @@ class DashboardPage(QWidget):
             link.clicked.connect(lambda _=False, k=key: self.open_page.emit(k))
             layout.addWidget(link)
         return frame
+
+    def _build_day_chart(self) -> QWidget:
+        frame, layout = card((18, 14, 18, 10), 6)
+        self.day_measure = Segmented([(key, text, None) for key, text in DAY_MEASURES], DAY_MEASURES[0][0])
+        self.day_measure.chosen.connect(lambda _: self._draw_day())
+        title = card_title("Last 24 hours", ("activity", "teal"), right=[self.day_measure])
+        self.day_note = label("", "cardTitleNote")
+        title.insertWidget(2, self.day_note)
+        layout.addLayout(title)
+        self.day_plot = charts.day_plot(150)
+        layout.addWidget(self.day_plot, 1)
+        return frame
+
+    def _stored_day(self) -> pd.DataFrame:
+        """The stored live readings of the last 24 hours (re-read at most once a minute)."""
+        if self._stored is None or time.monotonic() - self._stored[0] > 55:
+            frame = pd.DataFrame()
+            store = getattr(self.session, "store", None)
+            if store is not None:
+                try:
+                    frame = store.load_live(since=pd.Timestamp.now() - pd.Timedelta(hours=24))
+                except Exception:          # an older database without the live table
+                    frame = pd.DataFrame()
+            self._stored = (time.monotonic(), frame)
+        return self._stored[1]
+
+    def _spark_values(self, source: str) -> list[float]:
+        """The last day of stored live readings, thinned, then the newest readings."""
+        name = SENSOR_BY_SOURCE[source].name
+        frame = self._stored_day()
+        recent = self.feed.series(source)
+        if name not in frame or frame[name].dropna().size < 2:
+            return recent
+        values = frame[name].dropna().to_numpy(dtype="float64")
+        step = max(1, len(values) // SPARK_POINTS)
+        return list(values[::step]) + recent[-3:]
+
+    def _draw_day(self) -> None:
+        source = self.day_measure.current() or DAY_MEASURES[0][0]
+        sensor = SENSOR_BY_SOURCE[source]
+        plot = self.day_plot
+        plot.clear()
+        frame = self._stored_day()
+        if sensor.name in frame and frame[sensor.name].dropna().size >= 6:
+            times, values = frame["timestamp"], frame[sensor.name]
+            self.day_note.setText(f"{sensor.unit} · stored live readings")
+        else:
+            readings, clean = self.session.readings, self.session.clean
+            if not len(readings) or sensor.name not in clean:
+                self.day_note.setText("No readings yet")
+                return
+            last = readings["timestamp"].max()
+            keep = readings["timestamp"] >= last - pd.Timedelta(hours=24)
+            times, values = readings.loc[keep, "timestamp"], clean.loc[keep, sensor.name]
+            self.day_note.setText(f"{sensor.unit} · last recorded day, {last.day} {last:%b}")
+        band = COMFORT.get(source)
+        if band is not None:
+            import pyqtgraph as pg
+            shade = theme.qcolor(theme.current().accent)
+            shade.setAlphaF(0.06)
+            region = pg.LinearRegionItem(values=band, orientation="horizontal", movable=False, brush=shade,
+                                         pen=pg.mkPen(None))
+            region.setZValue(-10)
+            plot.addItem(region)
+        charts.line(plot, pd.DatetimeIndex(times), np.asarray(values, dtype="float64"), "teal", fill=True)
 
     def _paint_icons(self) -> None:
         p = theme.current()
@@ -449,7 +532,7 @@ class DashboardPage(QWidget):
             metric.set_value(display_value(item.value) if item.state != STATE_MISSING else "No value",
                              stale or item.state != STATE_OK)
             metric.value.setToolTip(f"Exact value received: {item.text}")
-            metric.spark.set_values(self.feed.series(source))
+            metric.spark.set_values(self._spark_values(source))
             flag, level = self._flag(source, item, numeric)
             metric.set_flag(flag, level)
             metric.flag.setToolTip(self._flag_sentence(source, item, flag) if flag else "")
@@ -460,6 +543,9 @@ class DashboardPage(QWidget):
         self.grid.relayout()
         self.nutrient_grid.relayout()
         self.summary.setText(self._summary(snapshot))
+        if not getattr(self, "_day_drawn", False):
+            self._day_drawn = True
+            self._draw_day()
 
     def _flag(self, source: str, item, numeric: bool) -> tuple[str, str]:
         if item.state == STATE_MISSING:
@@ -515,6 +601,7 @@ class DashboardPage(QWidget):
     def _theme_changed(self) -> None:
         self._paint_icons()
         self.refresh_live()
+        self._draw_day()
 
 
 def _limits(low, high) -> str:

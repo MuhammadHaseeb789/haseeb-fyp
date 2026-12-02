@@ -12,6 +12,7 @@ animations = false under [ui] in config.toml.
 from __future__ import annotations
 
 import math
+import re
 
 from PySide6.QtCore import (QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer,
                             QVariantAnimation, Signal)
@@ -130,10 +131,28 @@ CHIP_TOOLTIPS = {
 }
 
 
+class DotChip(QLabel):
+    """A quiet rounded tag; its status colour is only a small dot before the text
+    (glass theme: calm colours, the word carries the meaning)."""
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        name = self.objectName()
+        kind = name[6:] if name.startswith("status") else name[4:] if name.startswith("chip") else ""
+        token = theme.STATUS_DOT.get(kind)
+        if not token or not self.text():
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(theme.qcolor(theme.colour(token)))
+        painter.drawEllipse(QPointF(13.5, self.height() / 2), 3.6, 3.6)
+
+
 def chip(text: str, kind: str = "") -> QLabel:
     """A small rounded label saying what kind of value is shown (Observed, ...)."""
     kind = kind or text
-    widget = QLabel(text)
+    widget = DotChip(text)
     widget.setObjectName(f"chip{kind}" if kind in CHIP_TOOLTIPS else "chip")
     if kind in CHIP_TOOLTIPS:
         widget.setToolTip(CHIP_TOOLTIPS[kind])
@@ -146,7 +165,7 @@ STATUS_NAMES = {"good": "statusGood", "warning": "statusWarning", "critical": "s
 
 
 def status_chip(text: str, level: str) -> QLabel:
-    widget = QLabel(text)
+    widget = DotChip(text)
     widget.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
     set_status(widget, text, level)
     return widget
@@ -160,15 +179,14 @@ def set_status(widget: QLabel, text: str, level: str) -> None:
 # ---- cards ---------------------------------------------------------------------------
 
 class SoftShadow(QGraphicsEffect):
-    """Soft-UI depth: a light glow towards the top left and a soft shade towards
-    the bottom right, as if the surface were raised out of the page and lit from
-    above left. The two shadows are drawn once per size and theme and cached."""
+    """Spatial depth: one soft shadow below the surface, as if the card floated a
+    little in front of the glass window. Drawn once per size and theme and cached."""
 
     _cache: dict = {}
 
-    def __init__(self, parent=None, distance: int = 7, blur: int = 16, radius: float = 20):
+    def __init__(self, parent=None, distance: int = 7, blur: int = 16, radius: float = 22):
         super().__init__(parent)
-        self.distance, self.blur, self.radius = distance, blur, radius
+        self.distance, self.blur, self.radius = max(4, distance + 3), max(14, blur + 8), radius
 
     def boundingRectFor(self, rect: QRectF) -> QRectF:
         pad = self.distance + self.blur
@@ -176,32 +194,11 @@ class SoftShadow(QGraphicsEffect):
 
     def _shadow(self, width: int, height: int) -> QPixmap:
         p = theme.current()
-        dark = theme.is_dark()
         key = (width, height, p.name, self.distance, self.blur, self.radius)
         cached = SoftShadow._cache.get(key)
         if cached is not None:
             return cached
-        pad = self.distance + self.blur
-        pixmap = QPixmap(width + 2 * pad, height + 2 * pad)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        shade = QColor(0, 0, 0) if dark else QColor(163, 177, 198)
-        glow = QColor(255, 255, 255)
-        shade_alpha, glow_alpha = (0.55, 0.045) if dark else (0.55, 0.9)
-        steps = self.blur
-        for sign, colour, alpha in ((1, shade, shade_alpha), (-1, glow, glow_alpha)):
-            for k in range(steps, 0, -1):
-                share = (1 - k / (steps + 1)) ** 2
-                c = QColor(colour)
-                c.setAlphaF(min(1.0, alpha * share / steps * 3.2))
-                painter.setBrush(c)
-                grow = k
-                r = QRectF(pad + sign * self.distance - grow, pad + sign * self.distance - grow,
-                           width + 2 * grow, height + 2 * grow)
-                painter.drawRoundedRect(r, self.radius + grow, self.radius + grow)
-        painter.end()
+        pixmap = shadow_pixmap(width, height, self.radius, self.blur, self.distance, p.shade)
         if len(SoftShadow._cache) > 400:
             SoftShadow._cache.clear()
         SoftShadow._cache[key] = pixmap
@@ -214,6 +211,31 @@ class SoftShadow(QGraphicsEffect):
             painter.drawPixmap(int(rect.left()) - pad, int(rect.top()) - pad,
                                self._shadow(int(rect.width()), int(rect.height())))
         self.drawSource(painter)
+
+
+def shadow_pixmap(width: int, height: int, radius: float, blur: int, distance: int, colour: str) -> QPixmap:
+    """A soft shadow for a rounded rectangle of the given size, offset downwards by
+    distance, padded by distance + blur on every side."""
+    pad = distance + blur
+    pixmap = QPixmap(width + 2 * pad, height + 2 * pad)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    base = theme.qcolor(colour)
+    strength = base.alphaF()
+    steps = max(6, blur // 2)
+    for k in range(steps, 0, -1):
+        grow = blur * k / steps
+        share = (1 - k / (steps + 1)) ** 1.6
+        c = QColor(base)
+        c.setAlphaF(min(1.0, strength * share / steps * 2.6))
+        painter.setBrush(c)
+        painter.drawRoundedRect(QRectF(pad - grow * 0.6, pad + distance - grow * 0.6,
+                                       width + grow * 1.2, height + grow * 1.2),
+                                radius + grow * 0.6, radius + grow * 0.6)
+    painter.end()
+    return pixmap
 
 
 class Card(QFrame):
@@ -275,7 +297,10 @@ class PageHeader(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(16)
         text = QVBoxLayout()
-        text.setSpacing(6)
+        text.setSpacing(4)
+        self.section = label("", "crumbSmall")
+        self.section.setVisible(False)
+        text.addWidget(self.section)
         heading = QHBoxLayout()
         heading.setSpacing(12)
         self.title = label(title, "pageTitle")
@@ -294,14 +319,19 @@ class PageHeader(QWidget):
         row.addLayout(self.actions)
         row.setAlignment(self.actions, Qt.AlignmentFlag.AlignBottom)
 
+    def set_section(self, text: str) -> None:
+        """The navigation section above the title (MONITOR, ANALYSE, ...)."""
+        self.section.setText(text.upper())
+        self.section.setVisible(bool(text))
+
 
 def page_layout(widget: QWidget) -> QVBoxLayout:
     """The page's content layout. Pages never scroll: they fill the window, and
     charts, tables and the 3D view take the height that is left. (A scrolling page
     whose cards re-wrap with its width can make Qt lay it out forever.)"""
     layout = QVBoxLayout(widget)
-    layout.setContentsMargins(28, 18, 28, 18)
-    layout.setSpacing(14)
+    layout.setContentsMargins(30, 26, 30, 24)
+    layout.setSpacing(16)
     return layout
 
 
@@ -377,36 +407,30 @@ class Badge(QWidget):
         self.update()
 
     def paintEvent(self, event) -> None:
+        """A rounded square in a light tint of the accent with the icon in the accent
+        (glass theme: one calm colour for every badge)."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        c = theme.qcolor(theme.colour(self.colour_name))
-        centre = QPointF(self.width() / 2, self.height() / 2)
-        radius = self._size / 2
-        halo = QColor(c)
-        halo.setAlphaF(0.16)
+        p = theme.current()
+        accent = theme.qcolor(p.accent)
+        side = self._size - 4
+        box = QRectF((self.width() - side) / 2, (self.height() - side) / 2, side, side)
+        tint = QColor(accent)
+        tint.setAlphaF(0.12 if not theme.is_dark() else 0.16)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(halo)
-        painter.drawEllipse(centre, radius + 4, radius + 4)
-        gradient = QRadialGradient(QPointF(centre.x() - radius * 0.4, centre.y() - radius * 0.5),
-                                   radius * 1.6)
-        light, dark = QColor(c).lighter(140), QColor(c).darker(135)
-        gradient.setColorAt(0.0, light)
-        gradient.setColorAt(0.55, c)
-        gradient.setColorAt(1.0, dark)
-        painter.setBrush(gradient)
-        painter.drawEllipse(centre, radius, radius)
+        painter.setBrush(tint)
+        painter.drawRoundedRect(box, side * 0.32, side * 0.32)
         if self.icon_name in ("N", "P", "K", "pH", "EC"):         # letters instead of an icon
             font = QFont(theme.FONT_FAMILY)
-            font.setPixelSize(int(self._size * (0.4 if len(self.icon_name) == 1 else 0.3)))
-            font.setWeight(QFont.Weight.ExtraBold)
+            font.setPixelSize(int(side * (0.42 if len(self.icon_name) == 1 else 0.34)))
+            font.setWeight(QFont.Weight.Bold)
             painter.setFont(font)
-            painter.setPen(QColor("#ffffff"))
-            painter.drawText(QRectF(centre.x() - radius, centre.y() - radius, 2 * radius, 2 * radius),
-                             Qt.AlignmentFlag.AlignCenter, self.icon_name)
+            painter.setPen(accent)
+            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, self.icon_name)
         else:
-            side = int(self._size * (0.5 if self._size < 40 else 0.48))
-            image = icons.pixmap(self.icon_name, "#ffffff", side, 2.2)
-            painter.drawPixmap(QPointF(centre.x() - side / 2, centre.y() - side / 2), image)
+            icon_side = int(side * 0.52)
+            image = icons.pixmap(self.icon_name, p.accent, icon_side, 1.9)
+            painter.drawPixmap(QPointF(box.center().x() - icon_side / 2, box.center().y() - icon_side / 2), image)
 
 
 class Ring(QWidget):
@@ -578,7 +602,7 @@ class Sparkline(QWidget):
         area.lineTo(QPointF(points[-1].x(), self.height()))
         fill = QLinearGradient(0, top, 0, self.height())
         start = QColor(c)
-        start.setAlphaF(0.28)
+        start.setAlphaF(0.16)
         end = QColor(c)
         end.setAlphaF(0.0)
         fill.setColorAt(0, start)
@@ -600,42 +624,40 @@ class MetricCard(Card):
     """One live reading: badge, name, value with unit, the readings received since
     the application opened, and a footer with the reading time and the recorded range."""
 
-    def __init__(self, title: str, unit: str, icon_name: str, colour: str, tooltip: str = ""):
+    def __init__(self, title: str, unit: str, icon_name: str, colour: str, tooltip: str = "",
+                 compact: bool = False):
+        """compact: a smaller tile without the sparkline (soil readings)."""
         super().__init__()
-        self.setMinimumWidth(190)
+        self.setMinimumWidth(170 if compact else 190)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 14, 18, 12)
-        layout.setSpacing(6)
-        row = QHBoxLayout()
-        row.setSpacing(12)
-        self.badge = Badge(icon_name, colour)
-        row.addWidget(self.badge)
-        text = QVBoxLayout()
-        text.setSpacing(0)
+        layout.setContentsMargins(18, 14 if compact else 16, 18, 10 if compact else 12)
+        layout.setSpacing(4 if compact else 6)
         top = QHBoxLayout()
-        self.title = label(title, "metricLabel")
+        top.setSpacing(10)
+        self.badge = Badge(icon_name, colour, size=30 if compact else 36)
+        top.addWidget(self.badge)
+        self.title = label(re.sub(r"\bPH\b", "pH", title.upper()), "metricLabel")
         if tooltip:
             self.title.setToolTip(tooltip)
-        top.addWidget(self.title)
-        top.addStretch(1)
+        top.addWidget(self.title, 1)
         self.flag = status_chip("", "neutral")
         self.flag.setVisible(False)
         top.addWidget(self.flag)
-        text.addLayout(top)
+        layout.addLayout(top)
         value_row = QHBoxLayout()
         value_row.setSpacing(6)
         self.value = label("–", "metricValue")
+        self.value.setProperty("compact", compact)
         self.value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         value_row.addWidget(self.value, 0, Qt.AlignmentFlag.AlignBaseline)
         self.unit = label(unit, "metricUnit")
         value_row.addWidget(self.unit, 0, Qt.AlignmentFlag.AlignBaseline)
         value_row.addStretch(1)
-        text.addLayout(value_row)
-        row.addLayout(text, 1)
-        layout.addLayout(row)
-        self.spark = Sparkline()
+        layout.addLayout(value_row)
+        self.spark = Sparkline(52)
         self.spark.colour_name = colour
         layout.addWidget(self.spark)
+        self.spark.setVisible(not compact)
         foot = QHBoxLayout()
         foot.setSpacing(6)
         self.time_dot = StatusDot(7)

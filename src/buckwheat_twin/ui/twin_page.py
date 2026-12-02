@@ -70,8 +70,8 @@ class TwinPage(QWidget):
         self._full = False
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(14, 10, 14, 10)
-        outer.setSpacing(10)
+        outer.setContentsMargins(16, 16, 16, 14)
+        outer.setSpacing(12)
 
         # the 3D view fills the page; no shadow effect on its card (a graphics
         # effect makes Qt redraw the browser through an off-screen copy: flicker)
@@ -79,7 +79,8 @@ class TwinPage(QWidget):
         self.view_layout = layout
         outer.addWidget(frame, 1)
 
-        strip, row = card((14, 8, 14, 8), 10, horizontal=True, shadow=False)
+        strip, row = card((12, 8, 12, 8), 10, horizontal=True, shadow=False)
+        strip.setObjectName("twinStrip")             # a floating glass capsule under the 3D view
         self.source = label("The crop", "cardTitle")
         row.addWidget(self.source)
         self.back = QPushButton("Back to the crop")
@@ -144,7 +145,14 @@ class TwinPage(QWidget):
         self.view.page().setBackgroundColor(theme.qcolor(theme.current().scene_edge))
         self.view.loadFinished.connect(lambda ok: self._send())
         self.view_layout.addWidget(self.view, 1)
-        self.view.load(QUrl(self.server.url))
+        self.view.load(QUrl(f"{self.server.url}&theme={theme.current().name}"))
+        theme.notifier().changed.connect(self._theme_changed)
+
+    def _theme_changed(self, name: str) -> None:
+        """The 3D view's glass panels follow the application's Light | Dark theme."""
+        if self.view is not None:
+            self.view.page().setBackgroundColor(theme.qcolor(theme.current().scene_edge))
+            self._run(f"window.twinTheme && window.twinTheme('{name}')")
 
     def _run(self, script: str) -> None:
         if self.view is not None:
@@ -156,7 +164,7 @@ class TwinPage(QWidget):
         self.full.setChecked(on)
         self.full.blockSignals(False)
         self.full.setText("Exit full screen" if on else "Full screen")
-        self.layout().setContentsMargins(*((0, 0, 0, 0) if on else (14, 10, 14, 10)))
+        self.layout().setContentsMargins(*((0, 0, 0, 0) if on else (16, 16, 16, 14)))
         self.immersive.emit(on)
 
     def keyPressEvent(self, event) -> None:

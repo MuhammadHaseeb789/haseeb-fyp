@@ -52,10 +52,10 @@ PANELS = (
           series=("blue2", "cyan")),
     Panel("Carbon dioxide", "ppm", ("co2",), short="CO₂", badge=("cloud", "cyan"), series=("cyan",)),
     Panel("Light (PAR)", "µmol/m²/s", ("par",), short="Light", badge=("sun", "amber"),
-          series=("amber",)),
+          series=("teal",)),
     Panel("Nutrient probe", "mg/kg, one signal reported three ways",
           ("nitrogen", "phosphorus", "potassium"), ("N", "P", "K"), short="Nutrients",
-          badge=("N", "green"), series=("green", "amber", "yellow")),
+          badge=("N", "green"), series=("teal", "blue", "slate")),
 )
 DEFAULT_VISIBLE = {"Temperature", "Relative humidity"}     # the others are a click away
 TILES = (("air_temp", "Air temperature", "°C"), ("soil_temp_1", "Soil temp 1", "°C"),
@@ -370,7 +370,7 @@ class HistoryPage(QWidget):
         header.setStretchLastSection(True)
         header.setSectionResizeMode(QHeaderView.Stretch)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.stats_table.setItemDelegateForColumn(6, BarDelegate("amber", self.stats_table))
+        self.stats_table.setItemDelegateForColumn(6, BarDelegate("teal", self.stats_table))
         layout.addWidget(self.stats_table, 1)
         return frame
 

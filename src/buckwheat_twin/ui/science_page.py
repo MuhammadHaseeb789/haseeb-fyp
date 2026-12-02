@@ -135,7 +135,7 @@ class SciencePage(QWidget):
                                    pen=pg.mkPen(None))
         self.vpd_plot.addItem(band)
         charts.line(self.vpd_plot, past.index, past["vpd_day"], "blue", symbol="o")
-        charts.bars(self.dli_plot, past.index, past["dli"], "amber")
+        charts.bars(self.dli_plot, past.index, past["dli"], "teal")
         self.dli_plot.setYRange(0, max(science.DLI_GOOD * 1.1, float(past["dli"].max()) * 1.1))
         self.dli_plot.addItem(pg.InfiniteLine(pos=science.DLI_GOOD, angle=0, movable=False,
                                               pen=pg.mkPen(theme.qcolor(p.mu2), width=1, style=Qt.PenStyle.DashLine)))

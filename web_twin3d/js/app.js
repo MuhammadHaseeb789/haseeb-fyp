@@ -1886,21 +1886,26 @@ function showYield() {
   // bars with a range whisker each
   const bars = y.bars || [];
   const top = Math.max(1, ...bars.map((b) => Math.max(b.high ?? b.value, b.value))) * 1.1;
-  const W = 270, row = 30;
+  const W = 340, row = 32;
+  const css = getComputedStyle(document.body);
+  const ink = css.getPropertyValue('--text').trim() || '#ffffff';
+  const dim = css.getPropertyValue('--dim').trim() || '#c9d3da';
+  const accent = css.getPropertyValue('--cyan').trim() || '#6fd3c1';
+  const grey = css.getPropertyValue('--grey').trim() || '#7d8b96';
   let svg = `<svg width="${W}" height="${bars.length * row + 6}" viewBox="0 0 ${W} ${bars.length * row + 6}">`;
   bars.forEach((b, i) => {
-    const yy = i * row + 4, x0 = 96, span = W - x0 - 44;
+    const yy = i * row + 4, x0 = 120, span = W - x0 - 50;
     const w = Math.max(2, span * b.value / top);
-    const col = b.highlight ? '#6fd3c1' : '#7d8b96';
-    svg += `<text x="0" y="${yy + 14}" fill="#c9d3da" font-size="11">${b.label}</text>`;
-    svg += `<rect x="${x0}" y="${yy + 3}" width="${w}" height="14" rx="4" fill="${col}" opacity="${b.highlight ? 0.95 : 0.6}"/>`;
+    const col = b.highlight ? accent : grey;
+    svg += `<text x="0" y="${yy + 14}" fill="${dim}" font-size="13" font-weight="600">${b.label}</text>`;
+    svg += `<rect x="${x0}" y="${yy + 3}" width="${w}" height="14" rx="5" fill="${col}" opacity="${b.highlight ? 0.95 : 0.7}"/>`;
     if (b.low != null && b.high != null) {
       const a = x0 + span * b.low / top, z = x0 + span * b.high / top;
-      svg += `<line x1="${a}" x2="${z}" y1="${yy + 10}" y2="${yy + 10}" stroke="#eaf2f5" stroke-width="1.4"/>`;
-      svg += `<line x1="${a}" x2="${a}" y1="${yy + 5}" y2="${yy + 15}" stroke="#eaf2f5" stroke-width="1.4"/>`;
-      svg += `<line x1="${z}" x2="${z}" y1="${yy + 5}" y2="${yy + 15}" stroke="#eaf2f5" stroke-width="1.4"/>`;
+      svg += `<line x1="${a}" x2="${z}" y1="${yy + 10}" y2="${yy + 10}" stroke="${ink}" stroke-width="1.4"/>`;
+      svg += `<line x1="${a}" x2="${a}" y1="${yy + 5}" y2="${yy + 15}" stroke="${ink}" stroke-width="1.4"/>`;
+      svg += `<line x1="${z}" x2="${z}" y1="${yy + 5}" y2="${yy + 15}" stroke="${ink}" stroke-width="1.4"/>`;
     }
-    svg += `<text x="${W - 2}" y="${yy + 14}" fill="#ffffff" font-size="11" font-weight="700" text-anchor="end">${Math.round(b.value)} g</text>`;
+    svg += `<text x="${W - 2}" y="${yy + 14}" fill="${ink}" font-size="13" font-weight="700" text-anchor="end">${Math.round(b.value)} g</text>`;
   });
   $('y-bars').innerHTML = svg + '</svg>';
   // the jar fills to the prediction against the largest bar
@@ -1929,8 +1934,16 @@ function bedView() {             // inside, by the door, looking down at the pla
   player.yaw = Math.atan2(-(bx - player.x), -(-by - player.z));
   player.pitch = -0.78;
 }
+function setTheme(name) {
+  document.body.classList.toggle('glass-dark', name === 'dark');
+  document.body.classList.toggle('glass-light', name !== 'dark');
+  if (model) showYield();
+}
+window.twinTheme = setTheme;
+
 function startEmbed() {
   document.body.classList.add('embed');
+  setTheme(PARAMS.get('theme') || 'light');
   $('overlay').classList.add('hidden');
   bedView();
   growth.auto = false;

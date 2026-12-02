@@ -24,7 +24,7 @@ from .session import Session
 from .widgets import PageHeader, Segmented, card, card_title, label, page_layout
 
 AHEAD_DAYS = 30
-SERIES = (("height", "Plant height", "in", "teal"), ("leaves", "Leaves per plant", "", "green"),
+SERIES = (("height", "Plant height", "in", "teal"), ("leaves", "Leaves per plant", "", "blue"),
           ("branches", "Branches per plant", "", "violet"))
 
 
@@ -184,19 +184,19 @@ class TimelinePage(QWidget):
         self.legend.setText(theme.legend_html(keys) + "&nbsp;&nbsp;&nbsp;" + theme.quiet("dashed: the days ahead"))
         days = outlook.conditions
         days = days[days.index <= end]
-        charts.line(self.climate_plot, days.index, days["t_mean"], "orange")
-        charts.bars(self.climate_plot, days.index, days["dli"] * 2, "amber", alpha=0.35)
+        charts.line(self.climate_plot, days.index, days["t_mean"], "blue")
+        charts.bars(self.climate_plot, days.index, days["dli"] * 2, "slate", alpha=0.35)
         estimate = self.crop.estimate
         flower_key = []
         if estimate is not None:
             clusters = estimate.daily["clusters"]
             measured = clusters[~estimate.daily["ahead"]]
-            charts.line(self.climate_plot, measured.index, measured / 4, "violet", symbol="o", width=1.6)
+            charts.line(self.climate_plot, measured.index, measured / 4, "teal", symbol="o", width=1.6)
             ahead = clusters[estimate.daily["ahead"]]
             if len(ahead):
-                charts.line(self.climate_plot, ahead.index, ahead / 4, "violet", dashed=True, width=1.6)
-            flower_key = [("Flower clusters ÷4", theme.colour("violet"))]
-        self.climate_legend.setText(theme.legend_html([("Air °C", p.orange), ("DLI ×2", p.amber)] + flower_key))
+                charts.line(self.climate_plot, ahead.index, ahead / 4, "teal", dashed=True, width=1.6)
+            flower_key = [("Flower clusters ÷4", theme.colour("teal"))]
+        self.climate_legend.setText(theme.legend_html([("Air °C", p.blue), ("DLI ×2", p.slate)] + flower_key))
         for plot in (self.growth_plot, self.climate_plot):
             charts.today_marker(plot, today)
             cursor = pg.InfiniteLine(pos=0, angle=90, movable=False,

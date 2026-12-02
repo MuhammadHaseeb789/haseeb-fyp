@@ -1,5 +1,6 @@
-"""The main window: a floating sidebar grouped by task, a floating top bar, and
-one page per task.
+"""The main window, in glass and spatial UI: a blurred greenhouse photo fills the
+window, a floating navigation capsule sits on the left, each page lies on a
+large frosted-glass window, and a floating status bar sits at the bottom.
 
     Monitor              Live Monitoring       live readings from the Pi
                          AI Decisions          what to do now, with reasons
@@ -13,9 +14,10 @@ one page per task.
                          Flowers & Yield       flowers in the photos and the seed yield
                          3D Digital Twin       the walk-in greenhouse
 
-The top bar shows where you are, the live connection, the date and time, and
-the Light | Dark switch. The sidebar's "Buckwheat bed" card shows the crop's
-day after sowing (manual sowing date) and whether the rig is answering.
+The navigation capsule shows one icon per page (the page name is its tooltip,
+and above each page's title). The status bar shows the live connection, the date
+and time, and the Light | Dark switch. The logo's tooltip gives the crop's day
+after sowing (manual sowing date) and whether the rig is answering.
 """
 
 from __future__ import annotations
@@ -23,8 +25,10 @@ from __future__ import annotations
 from datetime import datetime
 
 import pandas as pd
-from PySide6.QtCore import QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QLinearGradient, QPainter
+from pathlib import Path
+
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QMainWindow,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -42,7 +46,7 @@ from .timeline_page import TimelinePage
 from .scenario_lab import ScenarioLabPage
 from .yield_page import YieldPage
 from .twin_page import TwinPage
-from .widgets import Badge, Segmented, StatusDot, cross_fade, label
+from .widgets import PageHeader, Segmented, StatusDot, cross_fade, label, shadow_pixmap
 
 NAVIGATION = (
     ("MONITOR", "Monitor", (("Live Monitoring", "dashboard", "activity"),
@@ -73,28 +77,78 @@ def connection_text(feed: LiveFeed) -> tuple[str, str, bool]:
     return "Offline · no reading yet", "amber", False
 
 
+ASSETS = Path(__file__).with_name("assets")
+
+
 class Logo(QWidget):
-    """The green rounded-square logo with a leaf."""
+    """The accent rounded square with a leaf."""
 
     def __init__(self):
         super().__init__()
-        self.setFixedSize(50, 50)
+        self.setFixedSize(48, 48)
+        theme.notifier().changed.connect(self.update)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         p = theme.current()
-        shade = theme.qcolor(p.accent_deep)
-        shade.setAlpha(45)
-        painter.setBrush(shade)
-        painter.drawRoundedRect(QRectF(2, 6, 46, 44), 14, 14)
-        gradient = QLinearGradient(4, 2, 46, 44)
-        gradient.setColorAt(0, theme.qcolor(p.accent))
-        gradient.setColorAt(1, theme.qcolor(p.accent_deep))
-        painter.setBrush(gradient)
-        painter.drawRoundedRect(QRectF(4, 2, 42, 42), 12, 12)
-        painter.drawPixmap(14, 12, icons.pixmap("leaf", "#ffffff", 22, 2.2))
+        painter.setBrush(theme.qcolor(p.accent))
+        painter.drawRoundedRect(QRectF(0, 0, 48, 48), 16, 16)
+        painter.drawPixmap(12, 12, icons.pixmap("leaf", p.on_accent, 24, 2.2))
+
+
+class Backdrop(QWidget):
+    """The window's background: a blurred, toned photo of the greenhouse bed (one
+    for each theme, made in advance so nothing is blurred while running), and the
+    soft shadows under the floating pieces of the shell."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("content")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        self.floating: list[tuple[QWidget, float]] = []     # (widget, corner radius)
+        self._images: dict[str, QPixmap] = {}
+        self._scaled: tuple | None = None
+        self._shadows: dict = {}
+        theme.notifier().changed.connect(self.update)
+
+    def _image(self) -> QPixmap | None:
+        name = theme.current().name
+        if name not in self._images:
+            self._images[name] = QPixmap(str(ASSETS / f"backdrop_{name}.jpg"))
+        image = self._images[name]
+        return None if image.isNull() else image
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p = theme.current()
+        painter.fillRect(self.rect(), theme.qcolor(p.bg))
+        image = self._image()
+        if image is not None:
+            key = (p.name, self.width(), self.height())
+            if self._scaled is None or self._scaled[0] != key:
+                scaled = image.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                      Qt.TransformationMode.SmoothTransformation)
+                self._scaled = (key, scaled)
+            scaled = self._scaled[1]
+            painter.drawPixmap((self.width() - scaled.width()) // 2, (self.height() - scaled.height()) // 2,
+                               scaled)
+        for widget, radius in self.floating:
+            if not widget.isVisible():
+                continue
+            top_left = widget.mapTo(self, QPoint(0, 0))
+            size = widget.size()
+            blur, distance = (40, 22) if radius > 30 and size.height() > 300 else (22, 10)
+            key = (p.name, size.width(), size.height(), radius)
+            if key not in self._shadows:
+                if len(self._shadows) > 24:
+                    self._shadows.clear()
+                self._shadows[key] = shadow_pixmap(size.width(), size.height(), radius, blur, distance,
+                                                   p.shade)
+            pad = blur + distance
+            painter.drawPixmap(top_left.x() - pad, top_left.y() - pad, self._shadows[key])
 
 
 class Pill(QFrame):
@@ -104,9 +158,9 @@ class Pill(QFrame):
     def __init__(self, quiet: bool = False):
         super().__init__()
         self.setObjectName("pillQuiet" if quiet else "pill")
-        self.setFixedHeight(34)
+        self.setFixedHeight(40)
         self.row = QHBoxLayout(self)
-        self.row.setContentsMargins(12, 0, 14, 0)
+        self.row.setContentsMargins(14, 0, 14, 0)
         self.row.setSpacing(6)
 
     def mouseReleaseEvent(self, event) -> None:
@@ -155,8 +209,8 @@ class ClockPill(Pill):
 
     def refresh(self) -> None:
         now = datetime.now()
-        self.text.setText(f"{now:%a} {now.day} {now:%b %Y · %H:%M}")
-        self.icon.setPixmap(icons.pixmap("clock", theme.current().mu, 15))
+        self.text.setText(f"{now:%a} {now.day} {now:%b} · {now:%H:%M}")
+        self.icon.setPixmap(icons.pixmap("clock", theme.current().tx2, 17))
 
 
 class MainWindow(QMainWindow):
@@ -174,8 +228,7 @@ class MainWindow(QMainWindow):
         self.crop = CropState(session, self.live_feed)
         self.crop.ensure_sowing()
 
-        central = QWidget()
-        central.setObjectName("content")
+        central = self.backdrop = Backdrop()
         layout = QHBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -207,24 +260,37 @@ class MainWindow(QMainWindow):
         self.dashboard.sowing_changed.connect(self._sowing_changed)
         self.dashboard.open_page.connect(self._open_from_dashboard)
 
+        # left: the floating navigation capsule
         sidebar_host = self.sidebar_host = QWidget()
         sidebar_host.setObjectName("sidebarHost")
+        sidebar_host.setFixedWidth(104)
         host_layout = QVBoxLayout(sidebar_host)
-        host_layout.setContentsMargins(16, 16, 10, 16)
-        host_layout.addWidget(self._build_sidebar())
+        host_layout.setContentsMargins(28, 16, 0, 16)
+        host_layout.addStretch(1)
+        self.nav_rail = self._build_sidebar()
+        host_layout.addWidget(self.nav_rail)
+        host_layout.addStretch(1)
         layout.addWidget(sidebar_host)
+
+        # right: the glass window with the page, and the floating status bar under it
         right = QWidget()
-        column = QVBoxLayout(right)
-        column.setContentsMargins(0, 0, 0, 0)
+        self.column = column = QVBoxLayout(right)
+        column.setContentsMargins(32, 30, 36, 18)
         column.setSpacing(0)
-        self.top_bar = self._build_top_bar()
+        self.window_frame = QFrame()
+        self.window_frame.setObjectName("window")
+        frame_layout = QVBoxLayout(self.window_frame)
+        frame_layout.setContentsMargins(2, 2, 2, 2)
+        frame_layout.addWidget(self.pages)
+        column.addWidget(self.window_frame, 1)
+        self.top_bar = self._build_top_bar()          # kept under its old name: the status bar
         column.addWidget(self.top_bar)
-        column.addWidget(self.pages, 1)
         layout.addWidget(right, 1)
         self.pages.setStyleSheet("QStackedWidget { background: transparent; }")
+        self.backdrop.floating = [(self.nav_rail, 38), (self.window_frame, 34), (self.status_bar, 28)]
+        self._set_sections()
 
         self._buttons.button(0).setChecked(True)
-        self._update_crumb(0)
         self.setProperty("data-theme", theme.current().name)
         theme.notifier().changed.connect(self._theme_changed)
         self.live_feed.changed.connect(self._refresh_bed)
@@ -234,103 +300,101 @@ class MainWindow(QMainWindow):
     # ---- construction ----------------------------------------------------------------
 
     def _build_sidebar(self) -> QWidget:
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(256)
-        from .widgets import SoftShadow
-        sidebar.setGraphicsEffect(SoftShadow(sidebar, distance=8, blur=18, radius=26))
-        column = QVBoxLayout(sidebar)
-        column.setContentsMargins(14, 18, 14, 18)
-        column.setSpacing(0)
-
-        brand = QHBoxLayout()
-        brand.setContentsMargins(4, 0, 8, 14)
-        brand.setSpacing(10)
-        brand.addWidget(Logo())
-        names = QVBoxLayout()
-        names.setSpacing(1)
-        names.addStretch(1)
-        names.addWidget(label("Buckwheat Twin", "brandName"))
-        names.addWidget(label("Greenhouse digital twin", "brandNote"))
-        names.addStretch(1)
-        brand.addLayout(names, 1)
-        column.addLayout(brand)
+        """The navigation capsule: the logo, then one round icon button per page,
+        grouped by section with thin rules between the groups."""
+        rail = QFrame()
+        rail.setObjectName("navRail")
+        rail.setFixedWidth(76)
+        column = QVBoxLayout(rail)
+        column.setContentsMargins(12, 14, 12, 14)
+        column.setSpacing(6)
+        self.logo = Logo()
+        column.addWidget(self.logo, 0, Qt.AlignmentFlag.AlignHCenter)
+        column.addSpacing(8)
 
         self._buttons = QButtonGroup(self)
         self._nav: list[tuple[QPushButton, str, str, str]] = []   # button, icon, section, title
         index = 0
-        for heading, section, entries in NAVIGATION:
-            column.addWidget(label(heading, "navSection"))
+        for number, (heading, section, entries) in enumerate(NAVIGATION):
+            if number:
+                rule = QFrame()
+                rule.setObjectName("navRule")
+                rule.setFixedSize(32, 1)
+                column.addWidget(rule, 0, Qt.AlignmentFlag.AlignHCenter)
             for title, attribute, icon_name in entries:
                 self.pages.addWidget(getattr(self, attribute))
-                button = QPushButton("  " + title.replace("&", "&&"))
-                button.setObjectName("nav")
+                button = QPushButton()
+                button.setObjectName("navIcon")
+                button.setFixedSize(52, 52)
+                button.setIconSize(QSize(22, 22))
+                button.setToolTip(title)
+                button.setAccessibleName(title)
                 button.setCheckable(True)
                 button.setCursor(Qt.CursorShape.PointingHandCursor)
                 button.clicked.connect(lambda _=False, i=index: self.show_page(i))
                 self._buttons.addButton(button, index)
-                column.addWidget(button)
+                column.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
                 self._nav.append((button, icon_name, section, title))
                 index += 1
-        column.addStretch(1)
 
-        bed = QFrame()
-        bed.setObjectName("sideCard")
-        row = QHBoxLayout(bed)
-        row.setContentsMargins(12, 12, 12, 12)
-        row.setSpacing(8)
-        row.addWidget(Badge("sprout", "green", small=True), 0, Qt.AlignmentFlag.AlignTop)
-        text = QVBoxLayout()
-        text.setSpacing(2)
-        text.addWidget(label("Buckwheat bed", "sideCardTitle"))
-        self.bed_age = label("", "sideCardNote")
-        text.addWidget(self.bed_age)
-        status = QHBoxLayout()
-        status.setSpacing(2)
+        # the crop and the rig, as the logo's tooltip
+        self.bed_age = label("")
+        self.rig_text = label("")
         self.rig_dot = StatusDot(7)
-        status.addWidget(self.rig_dot)
-        self.rig_text = label("", "sideCardNote")
-        status.addWidget(self.rig_text)
-        status.addStretch(1)
-        text.addLayout(status)
-        row.addLayout(text, 1)
-        column.addWidget(bed)
         readings = self.session.readings
+        self._recorded = ""
         if len(readings):
             first, last = readings["timestamp"].min(), readings["timestamp"].max()
-            column.addWidget(label(f"Recorded data: {first.day} {first:%b} – {last.day} {last:%b %Y}",
-                                   "sideFoot"))
+            self._recorded = f"Recorded data: {first.day} {first:%b} – {last.day} {last:%b %Y}"
         self._paint_icons()
-        return sidebar
+        return rail
 
     def _build_top_bar(self) -> QWidget:
-        bar = QFrame()
-        bar.setObjectName("topBar")
-        bar.setFixedHeight(84)
-        outer = QHBoxLayout(bar)
-        outer.setContentsMargins(18, 16, 28, 4)
-        panel = QFrame()
-        panel.setObjectName("topPanel")
-        from .widgets import SoftShadow
-        panel.setGraphicsEffect(SoftShadow(panel, distance=6, blur=14, radius=22))
-        outer.addWidget(panel)
-        row = QHBoxLayout(panel)
-        row.setContentsMargins(22, 0, 12, 0)
-        row.setSpacing(14)
-        self.crumb = label("", "crumb", rich=True)
-        row.addWidget(self.crumb)
-        row.addStretch(1)
+        """The floating status bar under the window, with a grab handle above it."""
+        area = QWidget()
+        column = QVBoxLayout(area)
+        column.setContentsMargins(0, 12, 0, 0)
+        column.setSpacing(10)
+        grab = QFrame()
+        grab.setObjectName("grab")
+        grab.setFixedSize(120, 6)
+        column.addWidget(grab, 0, Qt.AlignmentFlag.AlignHCenter)
+        bar = self.status_bar = QFrame()
+        bar.setObjectName("floatBar")
+        bar.setFixedHeight(56)
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(8, 0, 8, 0)
+        row.setSpacing(4)
+        self.crumb = label("", "crumb", rich=True)           # the page's place, for tests and tooltips
+        self.crumb.setVisible(False)
         self.live_pill = LivePill(self.live_feed)
         self.live_pill.clicked.connect(lambda: self.show_page(self.pages.indexOf(self.dashboard)))
         row.addWidget(self.live_pill)
+        row.addWidget(self._bar_rule())
         self.clock = ClockPill()
         row.addWidget(self.clock)
+        row.addWidget(self._bar_rule())
         self.theme_switch = Segmented([(theme.LIGHT, "Light", "sun"), (theme.DARK, "Dark", "moon")],
                                       theme.current().name)
         self.theme_switch.setToolTip("Switch between the light and dark themes. The choice is remembered.")
         self.theme_switch.chosen.connect(self.set_theme)
         row.addWidget(self.theme_switch)
-        return bar
+        column.addWidget(bar, 0, Qt.AlignmentFlag.AlignHCenter)
+        return area
+
+    @staticmethod
+    def _bar_rule() -> QFrame:
+        rule = QFrame()
+        rule.setObjectName("barRule")
+        rule.setFixedSize(1, 24)
+        return rule
+
+    def _set_sections(self) -> None:
+        """Each page's title gets its navigation section above it (MONITOR, ...)."""
+        for button, _, section, title in self._nav:
+            page = self.pages.widget(self._nav.index((button, _, section, title)))
+            for header in page.findChildren(PageHeader):
+                header.set_section(section)
 
     # ---- navigation ------------------------------------------------------------------
 
@@ -338,7 +402,6 @@ class MainWindow(QMainWindow):
         if index < 0:
             return
         self._buttons.button(index).setChecked(True)
-        self._update_crumb(index)
         if index == self.pages.currentIndex():
             return
         page = self.pages.widget(index)
@@ -350,9 +413,6 @@ class MainWindow(QMainWindow):
         else:
             cross_fade(self.pages, lambda: self.pages.setCurrentIndex(index), 160)
 
-    def _update_crumb(self, index: int) -> None:
-        _, _, section, title = self._nav[index]
-        self.crumb.setText(f'{section} &nbsp;/&nbsp; <b style="color:{theme.current().tx}">{title}</b>')
 
     # ---- theme -----------------------------------------------------------------------
 
@@ -376,12 +436,12 @@ class MainWindow(QMainWindow):
         self.setProperty("data-theme", name)
         self.theme_switch.set_current(name)
         self._paint_icons()
-        self._update_crumb(self.pages.currentIndex())
+        self.backdrop.update()
 
     def _paint_icons(self) -> None:
         p = theme.current()
         for button, icon_name, _, _ in self._nav:
-            button.setIcon(icons.icon(icon_name, p.tx2, p.active_tx, 18))
+            button.setIcon(icons.icon(icon_name, p.mu, p.accent, 22))
 
     # ---- the sidebar's bed card ----------------------------------------------------
 
@@ -405,6 +465,8 @@ class MainWindow(QMainWindow):
         else:
             self.rig_text.setText("Rig offline")
             self.rig_dot.set_state("amber", False)
+        lines = ["Buckwheat Twin", self.bed_age.text(), self.rig_text.text(), self._recorded]
+        self.logo.setToolTip("\n".join(line for line in lines if line))
 
     # ---- live readings ---------------------------------------------------------------
 
@@ -426,9 +488,14 @@ class MainWindow(QMainWindow):
         self.show_page(self.pages.indexOf(self.twin))
 
     def set_immersive(self, on: bool) -> None:
-        """Full screen for the 3D twin: the sidebar and top bar step aside."""
+        """Full screen for the 3D twin: the navigation, the status bar and the glass
+        window's frame step aside."""
         self.sidebar_host.setVisible(not on)
         self.top_bar.setVisible(not on)
+        self.column.setContentsMargins(*((0, 0, 0, 0) if on else (32, 30, 36, 18)))
+        self.window_frame.layout().setContentsMargins(*((0, 0, 0, 0) if on else (2, 2, 2, 2)))
+        from .widgets import repolish
+        repolish(self.window_frame, "windowBare" if on else "window")
         if on:
             self._was_maximized = self.isMaximized()
             self.showFullScreen()

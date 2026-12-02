@@ -44,7 +44,7 @@ WIDE = 1500
 
 def availability_colour(share: float) -> str:
     """≥95 % green, 50–95 % amber, below 50 % red."""
-    return "green" if share >= 0.95 else "amber" if share >= 0.5 else "red"
+    return "teal" if share >= 0.95 else "amber" if share >= 0.5 else "red"
 
 
 class _PhotoWorker(QThread):
@@ -247,7 +247,7 @@ class QualityPage(QWidget):
             plot.setXRange(-0.7, len(days) - 0.3, padding=0)
             plot.setToolTip("\n".join(f"{row.day:%d %b}: {row.received} of {row.expected} "
                                       f"({row.share:.0%})" for row in days.itertuples()))
-        keys = (("green", "≥ 95%"), ("amber", "50 – 95%"), ("red", "&lt; 50%"))
+        keys = (("teal", "≥ 95%"), ("amber", "50 – 95%"), ("red", "&lt; 50%"))
         self.day_legend.setText("&nbsp;&nbsp;&nbsp;".join(
             f'<span style="color:{theme.qcolor(theme.colour(c)).name()}">&#9632;</span> '
             f'<span style="color:{p.mu}; font-size:12px">{text}</span>' for c, text in keys))

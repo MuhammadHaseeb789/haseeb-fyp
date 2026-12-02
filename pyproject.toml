@@ -19,7 +19,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 buckwheat_twin = ["viewer/web/*", "viewer/web/vendor/three/*", "viewer/web/vendor/three/*/*",
                   "viewer/web/vendor/three/*/*/*", "viewer/web/vendor/three/*/*/*/*", "ui/fonts/*",
-                  "ui/app_icon.ico", "ui/app_icon.png"]
+                  "ui/app_icon.ico", "ui/app_icon.png", "ui/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

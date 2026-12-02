@@ -174,16 +174,16 @@ class YieldPage(QWidget):
 
         days = e.daily
         measured, ahead = days[~days["ahead"]], days[days["ahead"]]
-        charts.line(self.plot, measured.index, measured["clusters"], "violet", fill=True, symbol="o")
+        charts.line(self.plot, measured.index, measured["clusters"], "teal", fill=True, symbol="o")
         if len(ahead):
             joined = pd.concat([measured.tail(1), ahead])
-            charts.line(self.plot, joined.index, joined["clusters"], "violet", dashed=True)
+            charts.line(self.plot, joined.index, joined["clusters"], "teal", dashed=True)
         fd = self.crop.flower_days
-        keys = [("Clusters on the bed", theme.colour("violet"))]
+        keys = [("Clusters on the bed", theme.colour("teal"))]
         if not fd.empty and fd["side_clusters"].notna().any():
             side = fd["side_clusters"].dropna()
-            charts.line(self.plot, side.index, side, "amber", width=0, symbol="t")
-            keys.append(("Side photos", theme.colour("amber")))
+            charts.line(self.plot, side.index, side, "slate", width=0, symbol="t")
+            keys.append(("Side photos", theme.colour("slate")))
         if e.harvest_day is not None:
             charts.today_marker(self.plot, e.harvest_day, "Harvest")
         charts.today_marker(self.plot, pd.Timestamp.now().normalize(), "Today")

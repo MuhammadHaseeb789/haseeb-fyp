@@ -18,7 +18,7 @@ here; the walk-in greenhouse (3D Digital Twin page) follows the growth model.
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from .bed_page import TwinPage as BedPage
 from .crop import CropState
@@ -37,17 +37,15 @@ class ScenarioLabPage(QWidget):
         super().__init__()
         self.setObjectName("page")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(28, 12, 28, 0)
+        outer.setContentsMargins(30, 0, 30, 0)
         outer.setSpacing(0)
-        row = QHBoxLayout()
-        row.setSpacing(14)
+        # the three parts are chosen in a segmented control floating at the top right,
+        # level with the page title
         self.switch = Segmented([(WHATIF, "What-if from today", "trend"),
                                  (SCENARIO, "Scenario simulation", "flask"),
                                  (BED, "3D scenario bed", "box")], WHATIF)
+        self.switch.setParent(self)
         self.switch.chosen.connect(self.show_part)
-        row.addWidget(self.switch)
-        row.addStretch(1)
-        outer.addLayout(row)
 
         self.whatif = WhatIfPage(crop)
         self.scenarios = ScenarioPage(session)
@@ -56,7 +54,7 @@ class ScenarioLabPage(QWidget):
         self.stack.setStyleSheet("QStackedWidget { background: transparent; }")
         self.parts = {WHATIF: self.whatif, SCENARIO: self.scenarios, BED: self.bed}
         for page in self.parts.values():
-            page.layout().setContentsMargins(0, 6, 0, 18)
+            page.layout().setContentsMargins(0, 26, 0, 24)
             self.stack.addWidget(page)
         outer.addWidget(self.stack, 1)
 
@@ -65,6 +63,12 @@ class ScenarioLabPage(QWidget):
         self.scenarios.libraries_changed.connect(self.bed.reload_libraries)
         self.whatif.show_in_twin.connect(lambda result: self.to_twin.emit("whatif", result))
         self.scenarios.show_in_twin.connect(lambda result: self.to_twin.emit("scenario", result))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        hint = self.switch.sizeHint()
+        self.switch.setGeometry(self.width() - hint.width() - 30, 22, hint.width(), hint.height())
+        self.switch.raise_()
 
     def show_part(self, key: str) -> None:
         self.switch.set_current(key)
