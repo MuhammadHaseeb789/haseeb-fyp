@@ -122,6 +122,7 @@ const SPEEDS = [[1, 'real time'], [60, '1 day = 24 min'], [360, '1 day = 4 min']
 const day = { date: new Date(), t: 0, speedIdx: 0, paused: false, lights: 'AUTO', lampOn: false, lamp: 0, elev: 0, rise: 6, set: 18 };
 function nowClock() {
   const d = new Date(); day.date = d; day.t = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); day.speedIdx = 0; day.paused = false;
+  day.moved = false;
 }
 nowClock();
 function dayOfYear(d) { return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000); }
@@ -153,7 +154,14 @@ function skyLerp(e, k) {
 }
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function updateDay(dt) {
-  if (!day.paused) {
+  // On real time the clock is read from the computer every frame. Adding up frame times
+  // fell behind while the page was hidden or slow (each step is capped), so the twin's
+  // day and time drifted into the past. Once the user speeds up, pauses or jumps the
+  // time, it runs on its own until 'x' (back to real time).
+  if (day.speedIdx > 0 || day.paused) day.moved = true;
+  if (!day.moved) {
+    const d = new Date(); day.date = d; day.t = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000;
+  } else if (!day.paused) {
     day.t += dt * SPEEDS[day.speedIdx][0];
     if (day.t >= 86400) { day.t -= 86400; day.date = new Date(day.date.getTime() + 86400000); }
   }
@@ -206,7 +214,7 @@ function jumpTime() {
   const marks = [day.rise - 0.25, 12, day.set - 0.25, 21.5];
   const h = day.t / 3600;
   const next = marks.find((m) => m > h + 0.05) ?? marks[0];
-  day.t = ((next + 24) % 24) * 3600;
+  day.t = ((next + 24) % 24) * 3600; day.moved = true;
   toast(`Time ${String(Math.floor(next)).padStart(2, '0')}:${String(Math.round((next % 1) * 60) % 60).padStart(2, '0')}`);
 }
 
@@ -1744,7 +1752,7 @@ window.__twin = { player, growth, get doorOpen() { return doorOpen; }, setDoor: 
     const dx = h.position.x - player.x, dz = h.position.z - player.z, dy = h.position.y - player.eye;
     player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); return true;
   },
-  setTime: (h, speedIdx = 0) => { day.t = h * 3600; day.speedIdx = speedIdx; },
+  setTime: (h, speedIdx = 0) => { day.t = h * 3600; day.speedIdx = speedIdx; day.moved = true; },
   pvr, enterPhoneVR, exitPhoneVR, gaze: () => gz.target && gz.target.kind,
   vrInspectOn: () => !!(vrInspect && vrInspect.active),
   gazeLabel: () => gz.target && gz.target.label, gvr, menuOpen: () => !!(vrMenu && vrMenu.mesh.visible),

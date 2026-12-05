@@ -374,7 +374,7 @@ class MainWindow(QMainWindow):
                 button.setAccessibleName(title)
                 button.setCheckable(True)
                 button.setCursor(Qt.CursorShape.PointingHandCursor)
-                button.clicked.connect(lambda _=False, i=index: self.show_page(i))
+                button.clicked.connect(lambda _=False, i=index: self._nav_clicked(i))
                 self._buttons.addButton(button, index)
                 column.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
                 self._nav.append((button, icon_name, section, title))
@@ -428,6 +428,13 @@ class MainWindow(QMainWindow):
                 return i
         return -1
 
+    def _nav_clicked(self, index: int) -> None:
+        # opened from the side bar, the 3D twin shows the crop as it is now (a day picked
+        # on another page, or a what-if result, stays until the side bar opens it again)
+        if self.pages.widget(index) is self.twin and index != self.pages.currentIndex():
+            self.twin.follow_today()
+        self.show_page(index)
+
     def show_page(self, index: int) -> None:
         if index < 0:
             return
@@ -437,11 +444,9 @@ class MainWindow(QMainWindow):
         page = self.pages.widget(index)
         if page is not self.twin and self.twin._full:
             self.twin.set_full(False)
-        browsers = (self.twin, self.scenario_lab)
-        if page in browsers or self.pages.currentWidget() in browsers:
-            self.pages.setCurrentIndex(index)       # pages with a 3D view draw themselves; no fade
-        else:
-            cross_fade(self.pages, lambda: self.pages.setCurrentIndex(index), 160)
+        # switch at once: a fade would grab the whole page and repaint every chart for
+        # each frame of the animation, which made switching feel slow
+        self.pages.setCurrentIndex(index)
 
 
     # ---- theme -----------------------------------------------------------------------

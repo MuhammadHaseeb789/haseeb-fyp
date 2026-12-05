@@ -581,6 +581,10 @@ def style_plot(plot: pg.PlotWidget, left_width: int | None = 44) -> pg.PlotWidge
     plot.setMenuEnabled(False)
     plot.hideButtons()
     item = plot.getPlotItem()
+    # long series (a whole season of 5-minute readings) are thinned to about one point
+    # per pixel and only the visible part is drawn: page switches stay quick
+    item.setDownsampling(auto=True, mode="peak")
+    item.setClipToView(True)
     if left_width is not None:
         item.getAxis("left").setWidth(left_width)
     for name in ("left", "bottom"):

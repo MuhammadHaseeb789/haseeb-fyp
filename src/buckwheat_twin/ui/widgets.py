@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 import re
 
-from PySide6.QtCore import (QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, QTimer,
+from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer,
                             QVariantAnimation, Signal)
 from PySide6.QtGui import (QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
                            QRadialGradient)
@@ -249,13 +249,12 @@ class Card(QFrame):
         theme.notifier().changed.connect(self._paint_shadow)
 
     def _paint_shadow(self) -> None:
-        try:
-            if self._wants_shadow and theme.current().shadow:
-                self.setGraphicsEffect(SoftShadow(self))
-            else:
-                self.setGraphicsEffect(None)
-        except RuntimeError:          # the card has been deleted
-            pass
+        """The soft shadow is drawn by the page behind the card (see PageScroll), from a
+        cached picture, instead of by a graphics effect that re-rendered the whole card
+        on every repaint."""
+        self.casts_shadow = bool(self._wants_shadow and theme.current().shadow)
+        if self.parentWidget() is not None:
+            self.parentWidget().update()
 
     def set_selected(self, selected: bool) -> None:
         repolish(self, "cardSelected" if selected else "card")
@@ -825,6 +824,9 @@ class FlowGrid(QWidget):
             QTimer.singleShot(0, self.updateGeometry)
 
 
+_SHADOWS: dict = {}
+
+
 class PageScroll(QScrollArea):
     """Holds a page so that it scrolls up and down instead of being squeezed when the
     window is smaller than the page's content. The page always gets the full width
@@ -844,18 +846,63 @@ class PageScroll(QScrollArea):
         self.setWidget(page)
         page.installEventFilter(self)
         self._fitting = False
+        self._cards: list | None = None
+        self._fit_queued = False
+        self._fitted_width = -1
 
     def eventFilter(self, watched, event) -> bool:
         from PySide6.QtCore import QEvent
-        if watched is self.page and event.type() == QEvent.Type.LayoutRequest:
-            QTimer.singleShot(0, self._fit)
+        if watched is self.page:
+            kind = event.type()
+            if kind == QEvent.Type.LayoutRequest:
+                self._cards = None
+                if not self._fit_queued:
+                    self._fit_queued = True
+                    QTimer.singleShot(0, self._fit)
+            elif kind == QEvent.Type.Paint:
+                self._paint_shadows(event)
         return super().eventFilter(watched, event)
+
+    def _paint_shadows(self, event) -> None:
+        """Soft shadows under the page's cards, painted once per frame from cached
+        pictures before the cards themselves are drawn."""
+        if self._cards is None:
+            self._cards = list(self.page.findChildren(Card))
+        painter = None
+        clip = event.rect()
+        p = theme.current()
+        pad = 16
+        for card_widget in self._cards:
+            try:
+                if not getattr(card_widget, "casts_shadow", False) or not card_widget.isVisible():
+                    continue
+                top_left = card_widget.mapTo(self.page, QPoint(0, 0))
+            except RuntimeError:            # deleted meanwhile
+                self._cards = None
+                continue
+            size = card_widget.size()
+            if not clip.intersects(QRect(top_left.x() - pad, top_left.y() - pad, size.width() + 2 * pad,
+                                         size.height() + 2 * pad)):
+                continue
+            if painter is None:
+                painter = QPainter(self.page)
+            key = (size.width(), size.height(), p.name)
+            pixmap = _SHADOWS.get(key)
+            if pixmap is None:
+                if len(_SHADOWS) > 300:
+                    _SHADOWS.clear()
+                pixmap = shadow_pixmap(size.width(), size.height(), 22, 12, 4, p.shade)
+                _SHADOWS[key] = pixmap
+            painter.drawPixmap(top_left.x() - pad, top_left.y() - pad, pixmap)
+        if painter is not None:
+            painter.end()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._fit()
 
     def _fit(self) -> None:
+        self._fit_queued = False
         if self._fitting:
             return
         self._fitting = True
@@ -863,12 +910,14 @@ class PageScroll(QScrollArea):
             view = self.viewport().size()
             width = view.width()
             layout = self.page.layout()
-            old = self.page.size()
-            self.page.resize(width, max(self.page.height(), 1))
-            from PySide6.QtGui import QResizeEvent
-            QApplication.sendEvent(self.page, QResizeEvent(self.page.size(), old))   # it may rearrange itself
-            layout.invalidate()
-            layout.activate()
+            if width != self._fitted_width:            # a new width: the page may rearrange itself
+                self._fitted_width = width
+                old = self.page.size()
+                self.page.resize(width, max(self.page.height(), 1))
+                from PySide6.QtGui import QResizeEvent
+                QApplication.sendEvent(self.page, QResizeEvent(self.page.size(), old))
+                layout.invalidate()
+                layout.activate()
             width = max(view.width(), self.page.minimumSizeHint().width())
             if layout.hasHeightForWidth():
                 height = layout.totalHeightForWidth(width)

@@ -38,10 +38,12 @@ def seconds(index) -> np.ndarray:
 
 def line(plot, index, values, colour: str, width: float = 2.2, dashed: bool = False, fill: bool = False,
          symbol: str | None = None, fill_level: float = 0.0):
+    """A line (or area) on a time axis. Long series are drawn without anti-aliasing,
+    which paints them many times faster."""
     pen = pg.mkPen(theme.qcolor(theme.colour(colour)), width=width,
                    style=Qt.PenStyle.DashLine if dashed else Qt.PenStyle.SolidLine)
     x, y = seconds(index), np.asarray(values, dtype="float64")
-    item = plot.plot(x, y, pen=pen if width > 0 else None, connect="finite")
+    item = plot.plot(x, y, pen=pen if width > 0 else None, connect="finite", antialias=len(x) < 3000)
     if fill:
         from .history_page import area_brush
         item.setFillLevel(fill_level)

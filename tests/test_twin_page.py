@@ -107,3 +107,28 @@ def test_results_from_scenario_lab_go_on_the_bed(application, session):
         assert seen == [True, False]
     finally:
         page.shut_down()
+
+
+def test_the_bed_follows_the_real_date(application, session, monkeypatch):
+    """Left on today, the 3D twin moves to the new day at midnight instead of
+    turning into 'PAST'; a day picked by hand stays until the side bar opens the
+    page again."""
+    _web_twin(session.settings.project_root / "web_twin3d")
+    page = TwinPage(session, StandInBridge, None, CropState(session))
+    try:
+        assert page.server.data.get("growth")["when"] == "TODAY"
+        real_now = pd.Timestamp.now()
+        later = real_now + pd.Timedelta(days=1)
+        monkeypatch.setattr(pd.Timestamp, "now", classmethod(lambda cls, tz=None: later))
+        page._tick()                                     # the clock passes midnight
+        assert page._day == later.normalize()
+        assert page.server.data.get("growth")["when"] == "TODAY"
+
+        sown, today, _ = page._range()
+        page.show_day(sown)                              # a day chosen on another page
+        page._tick()
+        assert page._day == sown and page.server.data.get("growth")["when"] == "PAST"
+        page.follow_today()                              # opened again from the side bar
+        assert page._day == today and page.server.data.get("growth")["when"] == "TODAY"
+    finally:
+        page.shut_down()

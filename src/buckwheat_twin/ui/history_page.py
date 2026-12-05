@@ -182,8 +182,10 @@ class ChartPanel(QWidget):
             arguments = {}
             if main and np.isfinite(y).any():
                 arguments = {"fillLevel": float(np.nanmin(y)), "fillBrush": area_brush(colour)}
+            # a season of 5-minute readings is ~15,000 points: drawn without anti-aliasing
+            # it paints about ten times faster and looks the same at this density
             curve = self.plot.plot(x, y, pen=pg.mkPen(theme.qcolor(colour), width=2 if main else 1.6),
-                                   connect="finite", **arguments)
+                                   connect="finite", antialias=len(x) < 3000, **arguments)
             self.curves.insert(0, curve)
 
     def show_time_labels(self, visible: bool) -> None:

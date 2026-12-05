@@ -66,6 +66,7 @@ class TwinPage(QWidget):
         self.view = None
         self._history: deque = deque()
         self._day: pd.Timestamp | None = None
+        self._follow = True                        # keep the bed on today's date as the clock moves
         self._result: dict | None = None          # a what-if or scenario result on the bed
         self._full = False
 
@@ -117,7 +118,7 @@ class TwinPage(QWidget):
             live_feed.changed.connect(self._live_changed)
         self._clock = QTimer(self)
         self._clock.setInterval(5000)
-        self._clock.timeout.connect(self._push_live)
+        self._clock.timeout.connect(self._tick)
         self._clock.start()
         self._push_config()
         self._crop_updated()
@@ -183,11 +184,33 @@ class TwinPage(QWidget):
         last = readings["timestamp"].max().normalize() if len(readings) else today
         return sown, today, max(today, last) + pd.Timedelta(days=AHEAD_DAYS)
 
+    def _tick(self) -> None:
+        """Every few seconds: send the live readings and move the bed on at midnight."""
+        self._keep_today()
+        self._push_live()
+
+    def _keep_today(self) -> None:
+        if not self._follow or self._result is not None:
+            return
+        today = pd.Timestamp.now().normalize()
+        if self._day != today:
+            self._crop_updated()
+
+    def follow_today(self) -> None:
+        """Go back to the live crop: today's date, and stay on it as days pass."""
+        self._follow = True
+        self._result = None
+        self._crop_updated()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._keep_today()
+
     def _crop_updated(self) -> None:
         sown, today, end = self._range()
         self.slider.blockSignals(True)
         self.slider.setRange(0, (end - sown).days)
-        if self._day is None:
+        if self._day is None or self._follow:
             self._day = today
         self.slider.setValue((self._day - sown).days)
         self.slider.blockSignals(False)
@@ -197,24 +220,27 @@ class TwinPage(QWidget):
     def show_day(self, day: pd.Timestamp) -> None:
         """Show the crop on a given day (from the other pages)."""
         self._result = None
-        sown, _, end = self._range()
+        sown, today, end = self._range()
         self._day = min(max(pd.Timestamp(day).normalize(), sown), end)
+        self._follow = self._day == today
         self.slider.blockSignals(True)
         self.slider.setValue((self._day - sown).days)
         self.slider.blockSignals(False)
         self._show_day()
 
     def show_crop(self) -> None:
-        self.show_day(self._day if self._day is not None else pd.Timestamp.now().normalize())
+        """Back to the crop as it is now."""
+        self.follow_today()
 
     def _jump(self, key: str) -> None:
         sown, today, _ = self._range()
         self.show_day({"past": sown, "today": today, "ahead": today + pd.Timedelta(days=14)}[key])
 
     def _slider_moved(self, value: int) -> None:
-        sown, _, _ = self._range()
+        sown, today, _ = self._range()
         self._result = None
         self._day = sown + pd.Timedelta(days=value)
+        self._follow = self._day == today
         self._show_day()
 
     def _mode(self, kind: str, title: str) -> None:
