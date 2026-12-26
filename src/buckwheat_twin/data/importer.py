@@ -68,14 +68,17 @@ def read_sensor_file(path: Path) -> tuple[pd.DataFrame, dict]:
     return frame, info
 
 
-def _to_readings(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, int]:
-    """Convert text columns to typed columns. Returns readings, issues, dropped."""
+def _to_readings(frame: pd.DataFrame, keep: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+    """Convert text columns to typed columns. Returns readings, issues, dropped.
+    keep names a column carried through to the readings and the issues unchanged."""
     timestamps = pd.to_datetime(frame[TIMESTAMP_SOURCE].str.strip(),
                                 format=TIMESTAMP_FORMAT, errors="coerce")
     valid = timestamps.notna()
     dropped = int((~valid).sum())
     frame = frame[valid]
     readings = pd.DataFrame({"timestamp": timestamps[valid]})
+    if keep is not None:
+        readings[keep] = frame[keep]
     issue_parts = []
     for sensor in SENSORS:
         if sensor.source not in frame:
@@ -85,16 +88,57 @@ def _to_readings(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, int]:
         numbers = pd.to_numeric(text, errors="coerce")
         unreadable = numbers.isna() & (text != "")
         if unreadable.any():
-            issue_parts.append(pd.DataFrame({
+            part = pd.DataFrame({
                 "timestamp": readings.loc[unreadable, "timestamp"],
                 "column": sensor.name, "code": quality.NOT_A_NUMBER,
-                "value": float("nan"), "detail": text[unreadable]}))
+                "value": float("nan"), "detail": text[unreadable]})
+            if keep is not None:
+                part[keep] = readings.loc[unreadable, keep]
+            issue_parts.append(part)
         readings[sensor.name] = numbers.astype("float64")
     readings["image"] = frame[IMAGE_SOURCE].str.strip().str.replace("\\", "/", regex=False)
     readings["status"] = frame[STATUS_SOURCE].str.strip()
-    issues = (pd.concat(issue_parts, ignore_index=True)[quality.ISSUE_COLUMNS]
+    columns = quality.ISSUE_COLUMNS + ([keep] if keep is not None else [])
+    issues = (pd.concat(issue_parts, ignore_index=True)[columns]
               if issue_parts else quality.empty_issues())
+    if keep is not None:                    # the kept column goes last, as in one file's readings
+        readings = readings[[c for c in readings.columns if c != keep] + [keep]]
     return readings, issues, dropped
+
+
+def _to_readings_together(frames: list[pd.DataFrame]) -> list[tuple]:
+    """_to_readings() for each frame (the same readings, issues and counts; only the
+    row labels differ), but converting files
+    with the same columns in one go (one call per file is slow: each costs far more
+    than its few hundred lines)."""
+    results: list = [None] * len(frames)
+    groups: dict[tuple, list[int]] = {}
+    for number, frame in enumerate(frames):
+        columns = tuple(frame.columns)
+        if len(set(columns)) != len(columns):           # repeated column names: on its own
+            results[number] = _to_readings(frame)
+        else:
+            groups.setdefault(columns, []).append(number)
+    for numbers in groups.values():
+        if len(numbers) == 1:
+            results[numbers[0]] = _to_readings(frames[numbers[0]])
+            continue
+        parts = [frames[number] for number in numbers]
+        owner = np.repeat(np.arange(len(parts)), [len(part) for part in parts])
+        joined = pd.concat(parts, ignore_index=True)
+        joined[_OWNER] = owner
+        readings, issues, _ = _to_readings(joined, keep=_OWNER)
+        valid_per_file = np.bincount(readings[_OWNER].to_numpy(), minlength=len(parts))
+        issue_owner = issues.pop(_OWNER).to_numpy() if _OWNER in issues else np.full(len(issues), -1)
+        for position, number in enumerate(numbers):
+            mine = readings[_OWNER].to_numpy() == position
+            part = readings.loc[mine].drop(columns=_OWNER)
+            own_issues = issues.loc[issue_owner == position].reset_index(drop=True)
+            results[number] = (part, own_issues, len(frames[number]) - int(valid_per_file[position]))
+    return results
+
+
+_OWNER = "__file__"
 
 
 def find_sensor_files(sensor_root: Path, extra_roots=()) -> list[tuple[Path, Path]]:
@@ -125,9 +169,9 @@ def load_sensor_data(sensor_root: Path, extra_roots=()) -> ImportResult:
         raise DatasetError(f"No {SENSOR_FILE_NAME} files under {sensor_root}")
 
     reading_parts, issue_parts, file_rows = [], [], []
-    for root, path in found:
-        frame, info = read_sensor_file(path)
-        readings, issues, dropped = _to_readings(frame)
+    loaded = [read_sensor_file(path) for _, path in found]
+    for (root, path), (frame, info), (readings, issues, dropped) in zip(
+            found, loaded, _to_readings_together([frame for frame, _ in loaded])):
         info["skipped_lines"] += dropped
         info["rows"] = len(readings)
         info["file"] = path.relative_to(root).as_posix()

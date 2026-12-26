@@ -11,6 +11,7 @@ Photographs are only read. Measurements are simple and transparent:
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -59,25 +60,91 @@ def link_photos(readings: pd.DataFrame, image_root: Path, extra_roots=(),
     photos that the cloud keeps but this computer has not downloaded."""
     image_root = Path(image_root)
     extra_roots = [Path(r) for r in extra_roots]
+    folders = _Folders()
     rows = []
     for timestamp, image, par in zip(readings["timestamp"], readings["image"],
                                      readings["par"]):
         named = isinstance(image, str) and bool(image)
-        path = photo_path(image_root, image) if named else image_root / "-"
-        if named and not path.is_file():
-            for root in extra_roots:
-                other = photo_path(root, image)
-                if other.is_file():
-                    path = other
-                    break
-        if not path.is_file():
+        found = folders.find(image_root, extra_roots, image) if named else None
+        if found is not None:
+            path, size = found
+        else:
+            path = photo_path(image_root, image) if named else image_root / "-"
+            if named and not path.is_file():
+                for root in extra_roots:
+                    other = photo_path(root, image)
+                    if other.is_file():
+                        path = other
+                        break
+            size = path.stat().st_size if path.is_file() else None
+            path = str(path)
+        if size is None:
             cloud = named and image.replace("\\", "/") in in_cloud
             status, size = (PHOTO_IN_CLOUD if cloud else PHOTO_MISSING), 0
         else:
-            size = path.stat().st_size
             status = PHOTO_OK if size > 0 else PHOTO_EMPTY
-        rows.append((timestamp, image, str(path), status, size, par))
+        rows.append((timestamp, image, path, status, size, par))
     return pd.DataFrame(rows, columns=LINK_COLUMNS)
+
+
+class _Folders:
+    """The same answers as photo_path() and is_file(), read from one listing per
+    folder instead of one disk check per photo (thousands of photos a season, and
+    each check is slow on Windows). find() returns (path, size or None), or None
+    for a name it leaves to the slow way (anything but a plain a/b/c.jpg)."""
+
+    def __init__(self):
+        self._listings: dict[str, dict] = {}
+        self._parents: dict[tuple[str, str], str] = {}
+
+    def find(self, image_root: Path, extra_roots: list[Path], image: str):
+        if "\\" in image or ":" in image or image.startswith("/") or image.endswith("/"):
+            return None
+        parts = image.split("/")
+        if any(part in ("", ".", "..") for part in parts):
+            return None
+        first = None
+        for root in [image_root, *extra_roots]:
+            path, size = self._look(root, parts)
+            if size is None and len(parts) > 1 and parts[0].lower() == root.name.lower():
+                path, size = self._look(root, parts[1:])      # photo_path()'s rule
+            if first is None:
+                first = path
+            if size is not None:
+                return path, size
+        return first, None
+
+    def _look(self, root: Path, parts: list[str]) -> tuple[str, int | None]:
+        folder = "/".join(parts[:-1])
+        key = (str(root), folder)
+        parent = self._parents.get(key)
+        if parent is None:
+            parent = self._parents[key] = str(root / folder) if folder else str(root)
+        name = parts[-1]
+        if parent in ("", ".") or parent.endswith(os.sep):
+            path = str(Path(parent) / name)
+        else:
+            path = parent + os.sep + name
+        listing = self._listings.get(parent)
+        if listing is None:
+            listing = self._listings[parent] = self._list(parent)
+        entry = listing.get(os.path.normcase(name))
+        if entry is None:
+            return path, None
+        try:
+            if not entry.is_file():
+                return path, None
+            return path, entry.stat().st_size
+        except OSError:
+            return path, None
+
+    @staticmethod
+    def _list(folder: str) -> dict:
+        try:
+            with os.scandir(folder) as entries:
+                return {os.path.normcase(entry.name): entry for entry in entries}
+        except OSError:
+            return {}
 
 
 def load_small(path: Path, size: tuple[int, int]) -> Image.Image:

@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QGridLayout, QHBox
 from ..ml import dataset
 from ..ml.evaluate import evaluate, summary_sentence
 from ..ml.forward import ForwardForecast, forward_forecast
-from ..ml.models import MODEL_BY_KEY, deep_learning_available
+from ..ml.models import MODEL_BY_KEY, deep_learning_installed
 from . import charts
 from . import icons, theme
 from .history_page import area_brush
@@ -234,7 +234,7 @@ class ForecastPage(QWidget):
         outer.addWidget(self.tabs, 1)
         self.tabs.currentChanged.connect(self._tab_changed)
         self._tab_changed()
-        theme.notifier().changed.connect(self._theme_changed)
+        theme.on_change_when_shown(self, self._theme_changed)
         self._paint_icons()
         self.reload()
 
@@ -387,7 +387,7 @@ class ForecastPage(QWidget):
 
     def reload(self) -> None:
         stored = self.session.store.load_forecasts()
-        torch_text = ("" if deep_learning_available() else
+        torch_text = ("" if deep_learning_installed() else
                       "PyTorch is not installed, so the LSTM and GRU networks are left out.")
         p = theme.current()
         if stored is None:

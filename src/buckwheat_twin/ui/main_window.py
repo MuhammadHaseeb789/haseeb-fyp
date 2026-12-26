@@ -309,6 +309,7 @@ class MainWindow(QMainWindow):
         start_live() (app.py does this), never by building the window. cloud_feed
         is the cloud copy's feed (ui/cloud_feed.py), when one is set up."""
         super().__init__()
+        theme.follow(self)
         self.cloud_feed = cloud_feed
         self.session = session
         self.setWindowTitle("Buckwheat Digital Twin")
@@ -326,6 +327,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.pages = QStackedWidget()
+        self.pages.setStyleSheet("QStackedWidget { background: transparent; }")   # before the pages go in
         self.dashboard = DashboardPage(session, self.live_feed)
         self.history = HistoryPage(session)
         self.quality = QualityPage(session)
@@ -376,7 +378,6 @@ class MainWindow(QMainWindow):
         self.top_bar = QWidget()                     # the old status bar now lives in the capsule
         self.top_bar.setVisible(False)
         layout.addWidget(right, 1)
-        self.pages.setStyleSheet("QStackedWidget { background: transparent; }")
         self.backdrop.floating = [(self.nav_rail, 36), (self.window_frame, 34)]
         self._set_sections()
 
@@ -568,7 +569,7 @@ class MainWindow(QMainWindow):
             self.cloud_feed.start()
         self.crop.start()
         self.forecasts.start_live_updates()
-        if self.session.store.load_forecasts() is None:
+        if not self.session.store.has_forecasts():
             self.forecasts._train()          # first start: train the climate models in the background
 
     # ---- links between pages ---------------------------------------------------------

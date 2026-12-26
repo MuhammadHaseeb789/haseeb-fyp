@@ -135,3 +135,25 @@ def test_source_files_are_not_modified(write_day):
     load_sensor_data(write_day.root)
 
     assert path.read_bytes() == before
+
+
+def test_files_read_together_give_the_same_result_as_one_by_one(write_day, monkeypatch):
+    import pandas as pd
+    from buckwheat_twin.data import importer
+
+    write_day("2030-01-01", [synthetic_row("2030-01-01 00:00:00"),
+                             synthetic_row("2030-01-01 00:05:00", co2="abc"),
+                             "not a time," + synthetic_row("2030-01-01 00:10:00").split(",", 1)[1],
+                             synthetic_row("2030-01-01 00:15:00", humidity="999")])
+    write_day("2030-01-02", [synthetic_row("2030-01-02 00:00:00", par="x", nitrogen="?"),
+                             synthetic_row("2030-01-02 00:05:00")], tail=b"\x00" * 9)
+    write_day("2030-01-03", [synthetic_row("2030-01-02 00:05:00", co2="1"),
+                             synthetic_row("2030-01-03 00:00:00")])
+    write_day("2030-01-04", [synthetic_row("2030-01-04 00:00:00") + ",6.5"], header=HEADER + ",ph")
+    together = load_sensor_data(write_day.root)
+    monkeypatch.setattr(importer, "_to_readings_together",
+                        lambda frames: [importer._to_readings(frame) for frame in frames])
+    one_by_one = load_sensor_data(write_day.root)
+    for name in ("readings", "issues", "gaps", "files"):
+        pd.testing.assert_frame_equal(getattr(together, name), getattr(one_by_one, name))
+    assert len(together.issues) >= 4

@@ -262,7 +262,7 @@ class ScenarioPage(QWidget):
         self._refresh_recorded(choose_default=True)
         self._paint_presets()
         self._paint_icons()
-        theme.notifier().changed.connect(self._theme_changed)
+        theme.on_change_when_shown(self, self._theme_changed)
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

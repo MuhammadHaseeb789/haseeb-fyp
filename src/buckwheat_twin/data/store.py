@@ -216,6 +216,12 @@ class Store:
             evaluation.metrics.to_sql("forecast_metrics", connection, if_exists="append", index=False)
             predictions.to_sql("forecast_predictions", connection, if_exists="append", index=False)
 
+    def has_forecasts(self) -> bool:
+        """Whether a forecast run is stored (load_forecasts() would not give None),
+        without reading the results."""
+        with self._connect() as connection:
+            return connection.execute("SELECT 1 FROM forecast_runs WHERE key = 'latest'").fetchone() is not None
+
     def load_forecasts(self):
         """(run details dict, metrics, predictions), or None if no run is stored."""
         import json

@@ -123,3 +123,4 @@ dataset/images/
 dataset/side angle images/
 src.zip
 _git_push/
+.env.example

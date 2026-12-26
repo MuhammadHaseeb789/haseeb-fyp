@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pyqtgraph as pg
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 
 LIGHT, DARK = "light", "dark"
@@ -215,6 +215,9 @@ class _Notifier(QObject):
 
 _notifier: _Notifier | None = None
 _plots: "weakref.WeakSet" = weakref.WeakSet()
+# windows that carry the style sheet themselves (see follow())
+_windows: "weakref.WeakSet" = weakref.WeakSet()
+_application_wide = True          # False: only followed windows get the sheet (the app does this)
 
 
 def notifier() -> _Notifier:
@@ -222,6 +225,42 @@ def notifier() -> _Notifier:
     if _notifier is None:
         _notifier = _Notifier()
     return _notifier
+
+
+class _WhenShown(QObject):
+    """Runs a widget's theme refresh straight away if the widget is on screen, or
+    else the next time it is shown, so pages out of sight cost nothing when the
+    theme changes."""
+
+    _widget = None
+    _pending = False
+
+    def __init__(self, widget, slot):
+        super().__init__(widget)
+        self._widget = widget
+        self._slot = slot
+        self._pending = False
+        notifier().changed.connect(self._changed)
+        widget.installEventFilter(self)
+
+    def _changed(self, *_) -> None:
+        if self._widget.isVisible():
+            self._pending = False
+            self._slot()
+        else:
+            self._pending = True
+
+    def eventFilter(self, watched, event) -> bool:
+        if self._pending and event.type() == QEvent.Type.Show and watched is self._widget:
+            self._pending = False
+            self._slot()
+        return False
+
+
+def on_change_when_shown(widget, slot) -> None:
+    """Like notifier().changed.connect(slot), for a refresh that only matters while
+    widget is on screen: a hidden widget catches up when it is next shown."""
+    _WhenShown(widget, slot)
 
 
 def current() -> Palette:
@@ -639,13 +678,57 @@ def apply(application, name: str) -> None:
         except AttributeError:
             pass
         application.setPalette(qt_palette(p))
-        application.setStyleSheet(STYLE_SHEET)
+        if _application_wide:
+            application.setStyleSheet(STYLE_SHEET)
+        else:
+            # each window restyled from its own root: Qt redoes an application-wide
+            # sheet once for every level above each widget, several times the work
+            for window in _followed_windows():
+                window.setStyleSheet(STYLE_SHEET)
     for plot in list(_plots):
         try:
             _restyle(plot)
         except RuntimeError:          # the chart's window has been closed
             pass
     notifier().changed.emit(p.name)
+
+
+def windows_only() -> None:
+    """Give the style sheet to followed windows (and to what they show: menus, lists,
+    tooltips, dialogs) rather than to the whole application. Building a page then
+    costs far less: Qt passes an application-wide sheet down every branch each time
+    a widget is put into a layout. Windows made before the main window (a message
+    box) are given the sheet with style()."""
+    global _application_wide
+    _application_wide = False
+
+
+def style(window):
+    """Give a stand-alone window (one with no parent) the current theme's sheet."""
+    window.setStyleSheet(STYLE_SHEET)
+    return window
+
+
+def follow(window) -> None:
+    """After windows_only(): let a main window carry the theme's style sheet itself,
+    so a theme switch restyles it in one pass. Call it before the window's contents
+    are built: the sheet is then read once, when the widgets are first shown.
+    Otherwise the application's sheet covers the window and this does nothing."""
+    if _application_wide:
+        return
+    _windows.add(window)
+    window.setStyleSheet(STYLE_SHEET)
+
+
+def _followed_windows() -> list:
+    windows = []
+    for window in list(_windows):
+        try:
+            window.objectName()             # still alive?
+        except RuntimeError:
+            continue
+        windows.append(window)
+    return windows
 
 
 def system_theme(application) -> str:

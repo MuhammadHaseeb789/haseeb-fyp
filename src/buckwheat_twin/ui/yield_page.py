@@ -9,6 +9,8 @@ be changed on the page.
 
 from __future__ import annotations
 
+import os
+
 import pandas as pd
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
@@ -27,6 +29,8 @@ class YieldPage(QWidget):
         super().__init__()
         self.setObjectName("page")
         self.crop = crop
+        self._overlay_key = None
+        self._overlay_image = None
         outer = page_layout(self)
         header = PageHeader(
             "Flowers & Yield",
@@ -208,6 +212,16 @@ class YieldPage(QWidget):
             f"({e.grams_low:,.0f}–{e.grams_high:,.0f} g with seed set {p.seed_set_low:.0%}–{p.seed_set_high:.0%}).")
         self._show_photo()
 
+    def _overlay(self, path, kind: str):
+        """flowers.overlay() for a photo, kept for the photo shown last: the page shows
+        it again on every refresh and theme change, and finding the flowers is slow."""
+        info = os.stat(path)
+        key = (str(path), kind, info.st_mtime_ns, info.st_size)
+        if key != self._overlay_key:
+            self._overlay_image = flowers.overlay(path, kind)
+            self._overlay_key = key
+        return self._overlay_image
+
     def _show_photo(self, *_args) -> None:
         store = self.crop.session.store
         measures = store.load_flowers()
@@ -223,7 +237,7 @@ class YieldPage(QWidget):
             return
         row = rows.sort_values(["date", "time"], na_position="first").iloc[-1]
         try:
-            image = flowers.overlay(row["path"], kind)
+            image = self._overlay(row["path"], kind)
         except OSError:
             self.photo.clear()
             return

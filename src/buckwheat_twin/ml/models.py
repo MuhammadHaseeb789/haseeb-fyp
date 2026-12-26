@@ -54,6 +54,16 @@ def deep_learning_available() -> bool:
     return True
 
 
+def deep_learning_installed() -> bool:
+    """Whether PyTorch is installed, found without loading it (loading PyTorch
+    takes seconds, so the window asks this instead)."""
+    from importlib.util import find_spec
+    try:
+        return find_spec("torch") is not None
+    except (ImportError, ValueError):
+        return False
+
+
 # ---- baselines and scikit-learn models: one row per moment t ------------------
 
 def _slot(times: pd.Series) -> pd.Series:

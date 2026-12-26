@@ -272,7 +272,7 @@ class HistoryPage(QWidget):
         self._play.timeout.connect(self._play_step)
         for key, step in ((Qt.Key_Left, -1), (Qt.Key_Right, 1)):
             QShortcut(QKeySequence(key), self, activated=lambda s=step: self.step(s))
-        theme.notifier().changed.connect(self._theme_changed)
+        theme.on_change_when_shown(self, self._theme_changed)
 
         self.refresh()
 

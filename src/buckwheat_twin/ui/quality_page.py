@@ -109,7 +109,7 @@ class QualityPage(QWidget):
         self.tabs.setTabText(3, "Files")
         self.tabs.addTab(self._build_positions(), "Camera positions")
         layout.addWidget(self.tabs, 1)
-        theme.notifier().changed.connect(self._fill_summary)
+        theme.on_change_when_shown(self, self._fill_summary)
         self.refresh()
 
     # ---- the KPI row and the summary --------------------------------------------
