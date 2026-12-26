@@ -42,3 +42,18 @@ app_data = "app_data"
 # The layout is designed for a 1920 x 1080 screen and is drawn 1:1 by default.
 # Set scaling = "windows" to follow Windows' display scaling instead (larger).
 # scaling = "design"
+
+# Optional. The cloud copy of the Pi's folder (Cloudflare R2), read with the
+# R2_... keys in the .env file. Newer sensor files are downloaded when the
+# application starts and every interval_minutes, into app_data/cloud (the
+# dataset folder is never written to).
+# photos: "flowers" (default: the photos flower counting reads, one per
+#         15 minutes from 09:00 to 16:00, plus every photo of the last
+#         recent_days days), "recent", "all" (about 170 MB a day) or "none".
+# prefix: the folder in the bucket that holds data/ and images/; found by
+#         itself when left out.
+# [cloud]
+# photos = "flowers"
+# recent_days = 2
+# interval_minutes = 30
+# prefix = ""

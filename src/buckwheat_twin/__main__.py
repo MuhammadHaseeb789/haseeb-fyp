@@ -6,6 +6,8 @@
     python -m buckwheat_twin app       open the desktop application
     python -m buckwheat_twin check3d   find a way of drawing the 3D view on this computer
                                        (add --apply to save it in config.toml)
+    python -m buckwheat_twin cloud     bring the newest data down from the cloud copy
+                                       (Cloudflare R2); add --no-photos for sensor files only
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ def print_summary() -> int:
     settings = load_settings()
     print(f"project root : {settings.project_root}")
     print(f"sensor data  : {settings.sensor_root}")
-    result = load_sensor_data(settings.sensor_root)
+    result = load_sensor_data(settings.sensor_root, [settings.cloud_folder / "data"])
     readings, issues = result.readings, result.issues
     expected = (readings["timestamp"].max() - readings["timestamp"].min()).total_seconds() / 300 + 1
     print(f"files        : {len(result.files)}")
@@ -88,7 +90,7 @@ def print_training() -> int:
     from .ml.models import MODEL_BY_KEY
 
     settings = load_settings()
-    clean = load_sensor_data(settings.sensor_root).clean()
+    clean = load_sensor_data(settings.sensor_root, [settings.cloud_folder / "data"]).clean()
 
     def progress(done: int, total: int, label: str) -> None:
         if done < total:
@@ -120,15 +122,52 @@ def print_training() -> int:
     return 0
 
 
+def print_cloud(extra: list[str]) -> int:
+    """Check the cloud copy (Cloudflare R2) now and bring down what is new."""
+    import time as _time
+
+    from .data.cloud import CloudError, CloudSync, load_cloud_config
+
+    settings = load_settings()
+    config = load_cloud_config(settings.project_root, dict(settings.cloud))
+    if config is None:
+        print("No cloud copy is set up. Put R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and "
+              "R2_BUCKET in the .env file (see .env.example).")
+        return 1
+    print(f"bucket       : {config.bucket}")
+    try:
+        sync = CloudSync(config, settings.app_data, settings.image_root)
+        print(f"Pi folder at : {sync.base() or '(top of the bucket)'}")
+    except CloudError as error:
+        print(f"ERROR: {error}")
+        return 1
+    data = sync.sync_data()
+    if data.error:
+        print(f"ERROR: {data.error}")
+        return 1
+    print(f"sensor files : {data.sensor_files} downloaded; newest day in the cloud {data.newest_day or '-'}")
+    if "--no-photos" not in extra:
+        photos = sync.sync_photos(deadline=_time.monotonic() + 600)
+        if photos.error:
+            print(f"ERROR: {photos.error}")
+            return 1
+        print(f"photos       : {photos.photos} downloaded ({config.photos} mode), "
+              f"{photos.photos_waiting} left for the next check")
+    print(f"saved in     : {settings.cloud_folder}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="buckwheat_twin")
-    parser.add_argument("command", choices=["summary", "photos", "train", "app", "check3d"])
+    parser.add_argument("command", choices=["summary", "photos", "train", "app", "check3d", "cloud"])
     arguments, extra = parser.parse_known_args()
     try:
         if arguments.command == "summary":
             return print_summary()
         if arguments.command == "train":
             return print_training()
+        if arguments.command == "cloud":
+            return print_cloud(extra)
         if arguments.command == "check3d":
             from .viewer.check import main as check_3d
             return check_3d(extra)

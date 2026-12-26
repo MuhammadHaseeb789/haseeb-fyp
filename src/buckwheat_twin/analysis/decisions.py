@@ -37,6 +37,30 @@ class Decision:
     confidence: float = 0.8    # 0..1
     area: str = ""             # Climate, Water, Light, Crop, Harvest
     evidence: dict = field(default_factory=dict)
+    key: str = ""              # which rule made it: stays the same while the numbers change
+
+
+# The rule behind each decision, found from the start of its title. The key
+# lets the grower mark a decision done or snooze it even though its wording
+# (the hours of light, the harvest date) changes from one reading to the next.
+KEYS = (("run both exhaust fans", "cool"), ("shade the roof", "shade"),
+        ("close the greenhouse", "keep_heat"), ("raise the humidity", "humidify"),
+        ("ventilate to dry", "dry_air"), ("keep the current ventilation", "ventilation_ok"),
+        ("water the bed", "water"), ("skip watering", "skip_water"),
+        ("run the grow light", "grow_light"), ("open the door for fresh air", "fresh_air"),
+        ("correct the soil ph", "soil_ph"), ("feed a light", "feed"), ("flush the bed", "flush"),
+        ("help pollination", "pollinate"), ("plan the harvest", "harvest"),
+        ("growth on track", "growth_ok"))
+
+
+def decision_key(title: str) -> str:
+    """The rule a decision came from, from its title (see KEYS)."""
+    lower = title.lower()
+    for start, key in KEYS:
+        if lower.startswith(start):
+            return key
+    words = [w for w in "".join(c if c.isalpha() or c == " " else " " for c in lower).split()][:4]
+    return "_".join(words) or "decision"
 
 
 @dataclass
@@ -203,5 +227,7 @@ def decide(s: Situation) -> list[Decision]:
                             [f"The growth model expects about {s.growth_rate:.2f} in of height per day "
                              "under the coming days' weather."], "", 0.7, "Crop"))
 
+    for decision in out:
+        decision.key = decision.key or decision_key(decision.title)
     out.sort(key=lambda d: (LEVEL_ORDER.get(d.level, 9), -d.confidence))
     return out

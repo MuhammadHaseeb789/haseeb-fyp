@@ -124,7 +124,7 @@ class Scenario:
             if changes:
                 listed = ", ".join(f"{VARIABLE_PHRASE[k]} {v:g}{VARIABLE_INFO[k][1] if VARIABLE_INFO[k][1] == '%' else ' ' + VARIABLE_INFO[k][1]}".rstrip()
                                    for k, v in changes.items())
-                text += f" What if, from day {self.onset_day}: {listed}"
+                text += f" Intervention from day {self.onset_day}: {listed}"
                 if self.recovery_day is not None and self.recovery_day > self.onset_day:
                     text += f", back to the recording from day {self.recovery_day}"
                 text += "."

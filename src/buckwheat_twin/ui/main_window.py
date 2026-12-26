@@ -9,7 +9,7 @@ large frosted-glass window, and a floating status bar sits at the bottom.
                          Data Integrity        how complete the records are
     Predict & simulate   Crop Timeline         past, now and the days ahead
                          Forecasts             machine-learning forecasts of the climate
-                         Scenario Lab          what-if from today (growth model), the
+                         Scenario Lab          predictive scenario analysis (growth model), the
                                                rule-based scenario engine and its 3D bed
                          Flowers & Yield       flowers in the photos and the seed yield
                          3D Digital Twin       the walk-in greenhouse
@@ -204,6 +204,53 @@ class LivePill(RailButton):
         painter.drawEllipse(QPointF(self.width() - 13, 13), 4.5, 4.5)
 
 
+class CloudPill(RailButton):
+    """The cloud copy (Cloudflare R2) at a glance: a cloud with a coloured dot (green:
+    up to date, blue: checking or new data waiting, amber: could not be read). A click
+    checks now, or restarts the application when newer readings are waiting."""
+
+    def __init__(self, feed):
+        super().__init__("Cloud copy")
+        self.feed = feed
+        self.colour = "slate"
+        feed.changed.connect(self.refresh)
+        theme.notifier().changed.connect(self.refresh)
+        self.clicked.connect(self._clicked)
+        self.refresh()
+
+    def refresh(self) -> None:
+        from .cloud_feed import CHECKING, FAILED, SYNCED
+        state = self.feed.state
+        self.colour = ("blue" if self.feed.new_data or state == CHECKING else "amber" if state == FAILED
+                       else "green" if state == SYNCED else "slate")
+        hint = ("Click to restart and load them" if self.feed.new_data else "Click to check now")
+        self.setToolTip(f"{self.feed.text}\n{hint}")
+        p = theme.current()
+        self.setIcon(icons.icon("cloud", p.mu, p.accent, 20))
+        self.update()
+
+    def _clicked(self) -> None:
+        if self.feed.new_data:
+            from PySide6.QtWidgets import QMessageBox
+            from .cloud_feed import restart_application
+            answer = QMessageBox.question(
+                self.window(), "Newer data downloaded",
+                "Newer readings were downloaded from the cloud copy. Restart the application now to load them?")
+            if answer == QMessageBox.StandardButton.Yes:
+                restart_application()
+            return
+        self.feed.check()
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p = theme.current()
+        painter.setPen(theme.qcolor(p.card) if theme.is_dark() else Qt.GlobalColor.white)
+        painter.setBrush(theme.qcolor(theme.colour(self.colour)))
+        painter.drawEllipse(QPointF(self.width() - 13, 13), 4.5, 4.5)
+
+
 class ClockPill(QWidget):
     """The time and today's date, as this computer's clock gives them."""
 
@@ -255,11 +302,14 @@ class ThemeToggle(RailButton):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, session: Session, bridge_factory=None, live_feed: LiveFeed | None = None):
+    def __init__(self, session: Session, bridge_factory=None, live_feed: LiveFeed | None = None,
+                 cloud_feed=None):
         """bridge_factory and live_feed let tests replace the embedded browser and
         the greenhouse connection with stand-ins. The live feed is started by
-        start_live() (app.py does this), never by building the window."""
+        start_live() (app.py does this), never by building the window. cloud_feed
+        is the cloud copy's feed (ui/cloud_feed.py), when one is set up."""
         super().__init__()
+        self.cloud_feed = cloud_feed
         self.session = session
         self.setWindowTitle("Buckwheat Digital Twin")
         self.resize(1600, 960)
@@ -390,6 +440,10 @@ class MainWindow(QMainWindow):
         self.live_pill = LivePill(self.live_feed)
         self.live_pill.clicked.connect(lambda: self.show_page(self._index(self.dashboard)))
         column.addWidget(self.live_pill, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.cloud_pill = None
+        if self.cloud_feed is not None and self.cloud_feed.enabled:
+            self.cloud_pill = CloudPill(self.cloud_feed)
+            column.addWidget(self.cloud_pill, 0, Qt.AlignmentFlag.AlignHCenter)
         self.clock = ClockPill()
         column.addWidget(self.clock, 0, Qt.AlignmentFlag.AlignHCenter)
         self.theme_switch = ThemeToggle(theme.current().name)
@@ -510,6 +564,8 @@ class MainWindow(QMainWindow):
 
     def start_live(self) -> None:
         self.live_feed.start()
+        if self.cloud_feed is not None:
+            self.cloud_feed.start()
         self.crop.start()
         self.forecasts.start_live_updates()
         if self.session.store.load_forecasts() is None:

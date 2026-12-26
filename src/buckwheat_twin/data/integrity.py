@@ -202,11 +202,13 @@ def findings(result: ImportResult, photos: pd.DataFrame, photos_measured: bool) 
     # -- photos ---------------------------------------------------------------------
     status = photos["photo_status"].value_counts()
     ok = int(status.get(photo_tools.PHOTO_OK, 0))
+    cloud = int(status.get(photo_tools.PHOTO_IN_CLOUD, 0))
     days = photos.loc[photos["photo_status"] == photo_tools.PHOTO_OK, "timestamp"].dt.normalize().nunique() \
         if len(photos) else 0
     found.append(Finding(
         "Photo collection", CONSISTENT,
-        f"{ok:,} photos over {days} days" if ok else "Photos not linked yet",
+        (f"{ok:,} photos over {days} days" + (f", {cloud:,} more in the cloud copy" if cloud else ""))
+        if ok else "Photos not linked yet",
         "The fixed camera photographs the bed through the day; the hand-held side photos add "
         "the front, back, left and right views.",
         "Photos let the recorded conditions be compared with how the bed looked, and the "

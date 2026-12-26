@@ -77,7 +77,9 @@ def to_seconds(timestamps: pd.Series) -> np.ndarray:
 
 def _load_photos(readings: pd.DataFrame, settings: Settings, store: Store):
     """Photo file status for every reading, joined with any stored measurements."""
-    photos = link_photos(readings, settings.image_root)
+    from ..data.cloud import images_in_cloud
+    photos = link_photos(readings, settings.image_root, [settings.cloud_folder],
+                         images_in_cloud(settings.app_data))
     measured = store.load_photo_analysis().set_index("image")
     for column in ("light", "position_id", "brightness", "green_fraction"):
         photos[column] = photos["image"].map(measured[column])
@@ -87,7 +89,7 @@ def _load_photos(readings: pd.DataFrame, settings: Settings, store: Store):
 
 
 def load_session(settings: Settings) -> Session:
-    result = load_sensor_data(settings.sensor_root)
+    result = load_sensor_data(settings.sensor_root, [settings.cloud_folder / "data"])
     store = Store(settings.app_data)
     photos, positions = _load_photos(result.readings, settings, store)
     return Session(settings=settings, store=store, result=result, clean=result.clean(),

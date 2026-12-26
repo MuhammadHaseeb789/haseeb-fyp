@@ -89,5 +89,5 @@ def test_the_scenario_follows_the_recording_and_lays_a_change_on_top(clean):
     assert rules.environment_on(6, timeline)["SOIL_MOISTURE"] == 15.0
     assert rules.environment_on(6, timeline)["AIR_TEMPERATURE"] == 34.0    # the recording still applies
     assert rules.environment_on(10, timeline)["SOIL_MOISTURE"] == 70.0
-    assert "What if, from day 6: soil moisture 15%, back to the recording from day 10." in what_if.describe()
+    assert "Intervention from day 6: soil moisture 15%, back to the recording from day 10." in what_if.describe()
     assert what_if.run()[30].health_mean < plain.run()[30].health_mean

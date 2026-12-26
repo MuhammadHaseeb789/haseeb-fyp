@@ -702,7 +702,7 @@ class ScenarioPage(QWidget):
                     and scenario.recovery_day > scenario.onset_day else len(self.bed) - 1)
             for chart in charts:
                 chart.add_change(scenario.onset_day, stop, f"conditions change · day {scenario.onset_day}")
-            notes.append("The orange wash marks the days the what-if change applies.")
+            notes.append("The orange wash marks the days the intervention applies.")
         self.axis_note.setText("Horizontal axis: simulated days after sowing. " + " ".join(notes))
         for chart in charts:
             chart.plot.setToolTip(self.axis_note.text())
@@ -744,7 +744,7 @@ class ScenarioPage(QWidget):
             text = f"Conditions on day {day.day}: " + scenario.recorded.explain_day(day.day) + "."
             end = scenario.recovery_day if scenario.recovery_day and scenario.recovery_day > scenario.onset_day else 10**6
             if scenario.differences() and scenario.onset_day <= day.day < end:
-                text += " The what-if change replaces the values it sets."
+                text += " The intervention replaces the values it sets."
             self.facts.setText(self.facts.text() + "<br>" + theme.quiet(text))
         self._match = closest_state(day, self.libraries)
         if self._match is None:
@@ -830,7 +830,7 @@ class ScenarioPage(QWidget):
         else:
             blender_build.remove_old_custom_libraries(settings.plant_library)
         title = ("Custom scenario" if scenario.recorded is None else
-                 "Recorded greenhouse with a what-if change" if scenario.differences() else
+                 "Recorded greenhouse with an intervention" if scenario.differences() else
                  "Recorded greenhouse")
         job_file, _ = blender_build.prepare_job(
             settings, scenario.events(), days, scenario.describe(), title,

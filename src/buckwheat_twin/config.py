@@ -35,10 +35,16 @@ class Settings:
     animations: bool | None = None   # None follows Windows' animation setting
     scaling: str = "design"       # "design": drawn 1:1 like the design; "windows": Windows' scale
     side_image_root: Path | None = None   # hand-held side photos: <year>/<month>/<day>/<side>.jpeg
+    cloud: tuple = ()             # the [cloud] options of config.toml as (name, value) pairs
 
     @property
     def side_photos(self) -> Path:
         return self.side_image_root or self.image_root.parent / "side angle images"
+
+    @property
+    def cloud_folder(self) -> Path:
+        """The application's copy of the Pi's folder from the cloud (data/cloud.py)."""
+        return self.app_data / "cloud"
 
 
 def _number(value) -> float | None:
@@ -65,6 +71,7 @@ def load_settings(project_root: Path | None = None) -> Settings:
     thresholds: tuple = ()
     animations = None
     scaling = "design"
+    cloud: tuple = ()
     paths = {
         "sensor_root": "dataset/data",
         "image_root": "dataset/images",
@@ -84,6 +91,7 @@ def load_settings(project_root: Path | None = None) -> Settings:
                            for key, limits in document.get("thresholds", {}).items())
         animations = document.get("ui", {}).get("animations")
         scaling = str(document.get("ui", {}).get("scaling", scaling))
+        cloud = tuple(sorted(document.get("cloud", {}).items()))
         unknown = set(configured) - set(paths)
         if unknown:
             raise ValueError(f"Unknown entries in {config_file}: {sorted(unknown)}")
@@ -98,5 +106,5 @@ def load_settings(project_root: Path | None = None) -> Settings:
                     live_interval=float(live.get("interval_seconds", LIVE_INTERVAL_SECONDS)),
                     thresholds=thresholds,
                     animations=None if animations is None else bool(animations),
-                    scaling=scaling,
+                    scaling=scaling, cloud=cloud,
                     **{key: resolve(value) for key, value in paths.items()})

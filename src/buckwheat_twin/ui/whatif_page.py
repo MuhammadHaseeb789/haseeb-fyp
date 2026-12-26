@@ -1,11 +1,12 @@
-"""What-if Lab: change the greenhouse from today and see what the crop does.
+"""Predictive Scenario Analysis: project the crop forward from today under a
+modified climate and compare it with the baseline projection.
 
 The plants start from where they are today. The days ahead get the expected
 weather (the latest week of readings, live ones included, carried forward),
 changed by the sliders: warmer or cooler air, more or less humidity, more or
 less light, extra grow-light hours, wetter or drier soil. The growth model
-then runs both futures day by day — unchanged and changed — and the page
-compares plants, climate numbers, harvest date and seed yield.
+then runs both projections day by day (the baseline and the scenario) and
+the page compares plants, climate numbers, harvest date and seed yield.
 
 Every slider goes both ways from today's greenhouse (the middle mark): cooler
 or warmer, drier or more humid air, less or more daylight, fewer or more
@@ -33,7 +34,7 @@ CONTROLS = (  # key, label, unit, minimum, maximum, step, scale (slider units pe
     ("light", "Daylight", "%", -50, 100, 10, 100),
     ("lamp_hours", "Grow light", "h/day", -8, 10, 1, 1),
     ("watering", "Soil moisture", "counts", -300, 300, 25, 1),
-    ("days", "Look ahead", "days", 7, 30, 1, 1),
+    ("days", "Projection horizon", "days", 7, 30, 1, 1),
 )
 PRESETS = (("Cooler days", {"temperature": -4}), ("Heat wave", {"temperature": 5, "humidity": -15}),
            ("Grow light +6 h", {"lamp_hours": 6}), ("Dry soil", {"watering": 250}),
@@ -92,9 +93,9 @@ class WhatIfPage(QWidget):
         self.crop = crop
         outer = page_layout(self)
         header = PageHeader(
-            "What-if from today",
-            "Change the greenhouse from today and compare: the plants start where they are now and the "
-            "growth model runs the days ahead with and without the change.")
+            "Predictive Scenario Analysis",
+            "Projects the crop forward from today with the machine-learning growth model under adjusted "
+            "climate inputs, and compares the scenario with the baseline projection (no adjustment).")
         self.result: dict | None = None
         outer.addWidget(header)
 
@@ -105,8 +106,8 @@ class WhatIfPage(QWidget):
         # ---- left: the changes ----
         panel, panel_layout = card((20, 16, 20, 18), 6)
         panel.setFixedWidth(330)
-        panel_layout.addLayout(card_title("From today on", ("flask", "teal")))
-        panel_layout.addWidget(label("Middle mark: the greenhouse as it is. Left: less, right: more.", "faint",
+        panel_layout.addLayout(card_title("Scenario inputs", ("flask", "teal")))
+        panel_layout.addWidget(label("Adjustments from today. Middle mark: current conditions; left: lower, right: higher.", "faint",
                                      wrap=True))
         self.sliders: dict[str, QSlider] = {}
         self.values: dict[str, object] = {}
@@ -144,7 +145,7 @@ class WhatIfPage(QWidget):
         panel_layout.addWidget(label("Soil moisture is in the probes' raw counts: higher is drier. Grow light: "
                                      "hours added to (or taken from) today's routine.", "faint", wrap=True))
         panel_layout.addSpacing(6)
-        panel_layout.addWidget(label("TRY", "metricLabel"))
+        panel_layout.addWidget(label("PRESET SCENARIOS", "metricLabel"))
         presets = FlowGrid(min_width=130, max_columns=2, spacing=8, allowed=(2,))
         for name, change in PRESETS:
             button = QPushButton(name)
@@ -188,12 +189,12 @@ class WhatIfPage(QWidget):
         right.setContentsMargins(0, 0, 0, 0)
         right.setSpacing(16)
         result, result_layout = card((20, 16, 20, 18), 10)
-        heading = card_title("Result", ("sprout", "teal"))
+        heading = card_title("Projection result", ("sprout", "teal"))
         result_layout.addLayout(heading)
         self.result_heading = heading.title
         pair = QHBoxLayout()
         pair.setSpacing(10)
-        self.g_base, self.g_new = self._grams_box("UNCHANGED", False), self._grams_box("WITH THE CHANGE", True)
+        self.g_base, self.g_new = self._grams_box("BASELINE", False), self._grams_box("SCENARIO", True)
         pair.addWidget(self.g_base[0], 1)
         pair.addWidget(self.g_new[0], 1)
         result_layout.addLayout(pair)
@@ -208,7 +209,7 @@ class WhatIfPage(QWidget):
         result_layout.addLayout(table)
         right.addWidget(result)
         story, story_layout = card((20, 14, 20, 16), 6)
-        story_layout.addLayout(card_title("What the change does", ("info", "teal")))
+        story_layout.addLayout(card_title("Scenario impact", ("info", "teal")))
         self.story = label("", "muted", wrap=True, rich=True)
         story_layout.addWidget(self.story)
         story_layout.addStretch(1)
@@ -269,7 +270,7 @@ class WhatIfPage(QWidget):
             parts.append(f"{v['lamp_hours']:+d} h grow light")
         if v["watering"]:
             parts.append("drier soil" if v["watering"] > 0 else "wetter soil")
-        return f"What-if: {', '.join(parts) or 'no change'} · {days} days"
+        return f"Projection: {', '.join(parts) or 'no adjustment'} · {days} days"
 
     def change(self) -> growth.WhatIf:
         v = {key: self.sliders[key].value() for key in self.sliders}
@@ -299,10 +300,10 @@ class WhatIfPage(QWidget):
         charts.line(self.plot, n.index, n, "teal", width=2.6, fill=True, fill_level=low)
         charts.line(self.plot, b.index, b, "slate", width=1.8, dashed=True)
         self.plot.setYRange(low, float(max(b.max(), n.max())) * 1.02 + 0.1, padding=0)
-        keys = [("Unchanged", p.slate), ("With the change", p.accent)]
+        keys = [("Baseline", p.slate), ("Scenario", p.accent)]
         self.legend.setText(theme.legend_html(keys))
         self.light_legend.setText(theme.legend_html(keys))
-        self.result_heading.setText(f"Result after {days} days")
+        self.result_heading.setText(f"Projected after {days} days")
         end_base, end_new = base.iloc[-1], new.iloc[-1]
 
         def delta(key: str, digits: int = 1) -> str:
@@ -363,7 +364,7 @@ class WhatIfPage(QWidget):
 
 
 class _Row:
-    """One line of the result table: name, value with the change, and the difference."""
+    """One line of the result table: name, scenario value, and the difference from the baseline."""
 
     def __init__(self, grid: QGridLayout, row: int, name: str):
         grid.addWidget(label(name, "muted"), row, 0)
@@ -408,17 +409,17 @@ def _light_factor(base: pd.DataFrame, new: pd.DataFrame) -> float:
 
 def _story(change, wb, wn, base, new, gb, gn, hb, hn, days) -> str:
     if change.neutral:
-        return ("No change: both lines are the same. Move a slider or press one of the examples. The days "
-                f"ahead expect about {wb['t_mean'].mean():.0f} °C, VPD {wb['vpd_day'].mean():.2f} kPa and "
+        return ("No adjustment: the scenario equals the baseline projection. Move a slider or choose a preset "
+                f"scenario. The baseline expects about {wb['t_mean'].mean():.0f} °C, VPD {wb['vpd_day'].mean():.2f} kPa and "
                 f"{wb['dli'].mean():.1f} mol/m²/day of light.")
     parts = []
     parts.append(f"Over the next {days} days the air averages <b>{wn['t_mean'].mean():.1f} °C</b> "
-                 f"(unchanged {wb['t_mean'].mean():.1f}), VPD <b>{wn['vpd_day'].mean():.2f} kPa</b> "
-                 f"({science.vpd_state(wn['vpd_day'].mean())[0].lower()}; unchanged {wb['vpd_day'].mean():.2f}) "
-                 f"and light <b>{wn['dli'].mean():.1f} mol/m²/day</b> (unchanged {wb['dli'].mean():.1f}).")
-    parts.append(f"The crop gains <b>{wn['gdd'].sum():,.0f} °C·day</b> of heat instead of {wb['gdd'].sum():,.0f}.")
+                 f"(baseline {wb['t_mean'].mean():.1f}), VPD <b>{wn['vpd_day'].mean():.2f} kPa</b> "
+                 f"({science.vpd_state(wn['vpd_day'].mean())[0].lower()}; baseline {wb['vpd_day'].mean():.2f}) "
+                 f"and light <b>{wn['dli'].mean():.1f} mol/m²/day</b> (baseline {wb['dli'].mean():.1f}).")
+    parts.append(f"The crop gains <b>{wn['gdd'].sum():,.0f} °C·day</b> of heat, against {wb['gdd'].sum():,.0f} in the baseline.")
     dh = new["height"].iloc[-1] - base["height"].iloc[-1]
-    parts.append(f"The growth model ends {abs(dh):.1f} in {'taller' if dh >= 0 else 'shorter'}"
+    parts.append(f"The projected plants end {abs(dh):.1f} in {'taller' if dh >= 0 else 'shorter'} than the baseline"
                  if abs(dh) >= 0.05 else "Height hardly changes: the plants are near their full size")
     if hb is not None and hn is not None and hb != hn:
         parts[-1] += f"; the seed ripens {abs((hn - hb).days)} days {'later' if hn > hb else 'earlier'}."

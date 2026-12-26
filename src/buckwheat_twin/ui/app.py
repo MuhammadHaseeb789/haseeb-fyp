@@ -56,6 +56,29 @@ def prepare_taskbar() -> None:
             pass
 
 
+def bring_down_cloud_data(settings):
+    """Before the data is loaded, fetch the sensor files the Pi has uploaded to the cloud
+    copy since the last start (a few seconds at most; photos follow in the background).
+    Returns the report, or None when no cloud copy is set up."""
+    from ..data import cloud
+    try:
+        config = cloud.load_cloud_config(settings.project_root, dict(settings.cloud))
+    except ValueError as error:
+        return cloud.SyncReport(error=str(error))
+    if config is None:
+        return None
+    from PySide6.QtWidgets import QLabel
+    note = QLabel("  Bringing the newest greenhouse data down from the cloud…  ")
+    note.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+    note.setMinimumHeight(56)
+    note.show()
+    QApplication.processEvents()
+    try:
+        return cloud.sync_at_start(settings)
+    finally:
+        note.close()
+
+
 def run() -> int:
     settings = load_settings()
     prepare_scaling(settings.scaling)
@@ -71,6 +94,7 @@ def run() -> int:
     set_motion(settings.animations)
     system = theme.system_theme(application)
     theme.apply(application, system)
+    first_sync = bring_down_cloud_data(settings)
     try:
         session = load_session(settings)
     except DatasetError as error:
@@ -81,7 +105,8 @@ def run() -> int:
     chosen = theme.saved_theme(session.store) or system     # the last choice, else Windows'
     if chosen != system:
         theme.apply(application, chosen)
-    window = MainWindow(session)
+    from .cloud_feed import CloudFeed
+    window = MainWindow(session, cloud_feed=CloudFeed(settings, first_sync))
     window.show()
     window.start_live()      # signs in by itself in the background; never holds up the window
     return application.exec()

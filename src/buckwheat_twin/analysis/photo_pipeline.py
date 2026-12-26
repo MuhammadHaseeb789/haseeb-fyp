@@ -35,8 +35,8 @@ class PhotoAnalysis:
 def analyse_photos(settings: Settings, store: Store | None = None,
                    progress: Callable[[int, int], None] | None = None) -> PhotoAnalysis:
     store = store or Store(settings.app_data)
-    readings = load_sensor_data(settings.sensor_root).readings
-    photos = photo_tools.link_photos(readings, settings.image_root)
+    readings = load_sensor_data(settings.sensor_root, [settings.cloud_folder / "data"]).readings
+    photos = photo_tools.link_photos(readings, settings.image_root, [settings.cloud_folder])
 
     earlier = store.load_photo_analysis().set_index("image")
     sizes = store.measured_sizes()

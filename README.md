@@ -53,6 +53,14 @@ The Live Monitoring page signs in to the greenhouse dashboard by itself. Copy
 same names also work). `.env` is git-ignored and never logged. The
 application opens normally when the Pi is offline and reconnects by itself.
 
+## Cloud copy (optional)
+
+If the Raspberry Pi uploads its folder to Cloudflare R2, add the R2 keys to
+`.env` (see `.env.example`: a read-only token is enough). The application then
+downloads the newest sensor files (and the photos it needs) into
+`app_data\cloud` when it starts and every 30 minutes, and reads them together
+with the local dataset. The secret key is never written anywhere else.
+
 ## Everyday commands
 
 Run these from the project root with the `buckwheat-twin` environment active.
@@ -65,6 +73,7 @@ Run these from the project root with the `buckwheat-twin` environment active.
 | `python -m buckwheat_twin train` | Trains the forecasting models, prints how each did on the test days, and forecasts past the end of the recording |
 | `python -m buckwheat_twin check3d --apply` | Finds a way of drawing the 3D view on this computer and saves it in `config.toml` |
 | `python -m buckwheat_twin photos` | Measures the photos, finds camera positions, saves them to `app_data\twin.sqlite3` |
+| `python -m buckwheat_twin cloud` | Brings the newest data down from the cloud copy (Cloudflare R2) now |
 | `python scripts\audit_dataset.py` | Checks every sensor row against the photos on disk |
 | `python scripts\photo_overview.py` | Builds the photo contact sheet and per-photo statistics |
 

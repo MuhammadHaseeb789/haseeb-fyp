@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
-from ..analysis import decisions, science, yield_model
+from ..analysis import decision_log, decisions, science, yield_model
 from ..ml import growth
 from .session import Session
 
@@ -93,6 +93,12 @@ class CropState(QObject):
         self.flower_days = pd.DataFrame()
         self.estimate: yield_model.YieldEstimate | None = None
         self.decisions: list[decisions.Decision] = []
+        self.actions: list[decision_log.Action] = []     # what the grower did about them
+        self._held: frozenset = frozenset()
+        self._hold_timer = QTimer(self)                  # set-aside decisions coming back
+        self._hold_timer.setInterval(30_000)
+        self._hold_timer.timeout.connect(self._check_holds)
+        self._load_actions()
         self.error = ""
         self.ready = False
         self.photos_total = self.photos_done = 0
@@ -121,6 +127,7 @@ class CropState(QObject):
         self.refresh()
         self.read_photos()
         self._timer.start()
+        self._hold_timer.start()
 
     def refresh(self) -> None:
         if self._worker is not None and self._worker.isRunning():
@@ -261,6 +268,45 @@ class CropState(QObject):
             yield_g=est.grams if est else None, harvest_day=est.harvest_day if est else None)
         self.decisions = decisions.decide(situation)
         self.decisions_changed.emit()
+
+    # ---- what the grower did about the decisions ------------------------------------
+
+    def _load_actions(self) -> None:
+        since = pd.Timestamp.now().normalize() - pd.Timedelta(days=2)
+        try:
+            self.actions = decision_log.from_rows(self.session.store.load_decision_actions(since))
+        except Exception:                     # an older database without the table
+            self.actions = []
+        self._held = frozenset(decision_log.holding(self.actions, pd.Timestamp.now()))
+
+    def view(self, now: pd.Timestamp | None = None) -> decision_log.View:
+        """The decisions split into those still to do and those set aside."""
+        return decision_log.apply(self.decisions, self.actions, now or pd.Timestamp.now())
+
+    @property
+    def open_decisions(self) -> list:
+        return self.view().open
+
+    def act(self, decision, action: str, hours: float | None = None) -> None:
+        """Record that the grower did, snoozed or set aside a decision."""
+        now = pd.Timestamp.now().floor("s")
+        until = decision_log.hold_until(action, decision.level, now, hours)
+        self.session.store.save_decision_action(decision.key, decision.title, decision.level,
+                                                action, now, until)
+        self._load_actions()
+        self.decisions_changed.emit()
+
+    def undo(self, action_id: int) -> None:
+        self.session.store.undo_decision_action(action_id)
+        self._load_actions()
+        self.decisions_changed.emit()
+
+    def _check_holds(self) -> None:
+        """Bring decisions back when their time is up (checked every 30 s)."""
+        held = frozenset(decision_log.holding(self.actions, pd.Timestamp.now()))
+        if held != self._held:
+            self._held = held
+            self.decisions_changed.emit()
 
     def forecast_points(self) -> dict:
         """sensor -> [(hours ahead, value, error)] from the latest stored forecast."""

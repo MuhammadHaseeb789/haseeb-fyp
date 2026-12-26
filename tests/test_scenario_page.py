@@ -224,7 +224,7 @@ def test_a_what_if_change_is_laid_on_the_recording(application, recorded_session
 
     assert scenario.recorded is not None and scenario.differences() == {"SOIL_MOISTURE": 15.0}
     assert page.bed[40].health_mean < plain_health
-    assert "What if, from day 19: soil moisture 15%." in scenario.describe()
+    assert "Intervention from day 19: soil moisture 15%." in scenario.describe()
 
     page.base_box.setCurrentIndex(1)                   # back to the generator optimum
     assert page.scenario().recorded is None

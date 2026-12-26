@@ -22,6 +22,7 @@ PHOTO_OK = "OK"
 PHOTO_MISSING = "MISSING"        # the reading names a photo that is not on disk
 PHOTO_EMPTY = "EMPTY"            # the file exists but has no content
 PHOTO_UNREADABLE = "UNREADABLE"  # the file exists but cannot be decoded
+PHOTO_IN_CLOUD = "IN_CLOUD"      # not on this computer, but kept in the cloud copy (data/cloud.py)
 
 # Light in the frame
 LIGHT_DARK = "DARK"              # nothing visible (night, no lamp)
@@ -51,15 +52,27 @@ def photo_path(image_root: Path, image: str) -> Path:
     return path
 
 
-def link_photos(readings: pd.DataFrame, image_root: Path) -> pd.DataFrame:
-    """One line per reading, saying whether its photograph is on disk."""
+def link_photos(readings: pd.DataFrame, image_root: Path, extra_roots=(),
+                in_cloud: set[str] | frozenset = frozenset()) -> pd.DataFrame:
+    """One line per reading, saying whether its photograph is on disk. extra_roots
+    are further folders laid out like the Pi's (the cloud copy); in_cloud names
+    photos that the cloud keeps but this computer has not downloaded."""
     image_root = Path(image_root)
+    extra_roots = [Path(r) for r in extra_roots]
     rows = []
     for timestamp, image, par in zip(readings["timestamp"], readings["image"],
                                      readings["par"]):
-        path = photo_path(image_root, image) if isinstance(image, str) and image else image_root / "-"
+        named = isinstance(image, str) and bool(image)
+        path = photo_path(image_root, image) if named else image_root / "-"
+        if named and not path.is_file():
+            for root in extra_roots:
+                other = photo_path(root, image)
+                if other.is_file():
+                    path = other
+                    break
         if not path.is_file():
-            status, size = PHOTO_MISSING, 0
+            cloud = named and image.replace("\\", "/") in in_cloud
+            status, size = (PHOTO_IN_CLOUD if cloud else PHOTO_MISSING), 0
         else:
             size = path.stat().st_size
             status = PHOTO_OK if size > 0 else PHOTO_EMPTY

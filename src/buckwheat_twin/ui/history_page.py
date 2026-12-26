@@ -76,6 +76,8 @@ PHOTO_MESSAGES = {
     photo_tools.PHOTO_MISSING: "No photo was saved for this reading.",
     photo_tools.PHOTO_EMPTY: "The photo file for this reading is empty.",
     photo_tools.PHOTO_UNREADABLE: "This photo file could not be opened.",
+    photo_tools.PHOTO_IN_CLOUD: "This photo is in the cloud copy but has not been downloaded. "
+                                "Set [cloud] photos = \"all\" in config.toml to download every photo.",
 }
 EPOCH = pd.Timestamp("1970-01-01")
 WHOLE, LAST_DAY, LAST_3_DAYS, CUSTOM = "whole", "last_day", "last_3_days", "custom"

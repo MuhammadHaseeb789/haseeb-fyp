@@ -52,7 +52,7 @@ the optional "Build exact 3D frames" button.
 
 The sidebar groups the pages by task: **Monitor** (what is happening now),
 **Analyse** (what was recorded and how reliable it is) and **Predict &
-simulate** (forecasts, what-if simulation and the 3D bed). The header shows
+simulate** (forecasts, predictive scenario analysis, scenario simulation and the 3D bed). The header shows
 where you are, the live connection, and the light/dark switch.
 
 **Light and dark mode.** The Light | Dark switch at the top right changes the whole
@@ -169,9 +169,39 @@ used by the models.
 The packaged application includes PyTorch, so its Train and evaluate trains
 every model, the LSTM and GRU networks included.
 
+### AI Decisions (Predicted)
+
+Each card says what to do in the greenhouse, why (with the numbers behind it),
+what it should bring and how sure the advice is. Cards that ask for an action
+have three buttons:
+
+- **Done**: it has been done. The card is set aside until midnight, or for
+  two hours if it was an *Act now* card (if the greenhouse is still too hot
+  after that, the advice comes back).
+- **Snooze**: remind me in 1 hour, in 3 hours, or tomorrow at 07:00.
+- **Not needed**: set the card aside for 24 hours.
+
+Set-aside cards are listed under **Handled today** with the time and when they
+come back; **Undo** puts a card back at once. A set-aside card also comes back
+early if it becomes more urgent (for example *Today* turning into *Act now*).
+Live Monitoring shows the most urgent card that is still to do. The actions
+are kept in the application database, so they survive a restart.
+
 ### Scenario Lab (Simulated)
 
-Asks: what do the rules say happens to the bed under these conditions?
+Scenario Lab has three parts, chosen at the top right.
+
+**Predictive analysis** (Predictive Scenario Analysis) projects the crop
+forward from today with the machine-learning growth model. The sliders adjust
+the climate from today (air temperature, humidity, daylight, grow-light hours,
+soil moisture) over a projection horizon of 7 to 30 days, or a preset scenario
+can be chosen. The page compares the scenario with the baseline projection
+(no adjustment): plant height, leaves, branches, harvest date and seed yield.
+**Show in the 3D twin** puts the projected crop on the bed of the walk-in
+greenhouse, labelled PROJECTION.
+
+**Scenario simulation** asks: what do the rules say happens to the bed under
+these conditions?
 
 - **Base conditions.**
   - Recorded greenhouse: each simulated day uses that day's recorded
@@ -180,7 +210,7 @@ Asks: what do the rules say happens to the bed under these conditions?
     used, which is a prediction. Before the recording, the first recorded
     days' average is assumed.
   - Generator optimum: the ideal values the plant generator was written with.
-- **What if** applies a change from a chosen day, optionally until a later
+- **Intervention** applies a change from a chosen day, optionally until a later
   day: No change, Drought, Waterlogging, Heat stress, Cold stress, Low light,
   pH stress, EC stress or Combined stress. Editing any value in the "From
   that day" column makes it Custom.
@@ -236,6 +266,29 @@ The environment variables of the same names take precedence over the file.
 project. The application never shows, saves elsewhere or logs these values.
 If no sign-in is stored, Live Monitoring says so and offers to sign in for
 the current session only.
+
+**Cloud copy (optional), once per computer.** If the Raspberry Pi uploads its
+folder to a Cloudflare R2 bucket, the application can bring the newest data
+down by itself: when it starts, and every 30 minutes while it is open. In the
+Cloudflare dashboard create an R2 API token with **Object Read** permission for
+the bucket, and add its keys to `.env`:
+
+```
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=...
+```
+
+The downloaded files go to `app_data\cloud` (the dataset folder is never
+written to) and are read together with the local dataset, so readings logged
+while this computer was off appear when it next starts. By default only the
+photos that flower counting reads (one per 15 minutes from 09:00 to 16:00)
+and every photo of the last two days are downloaded; the `[cloud]` section of
+`config.example.toml` explains the other choices. The cloud button in the
+navigation capsule shows when the copy was last checked; a blue dot means
+newer readings were downloaded, and clicking it restarts the application to
+load them. To check from the command line: `python -m buckwheat_twin cloud`.
 
 Do these once per dataset, in this order:
 

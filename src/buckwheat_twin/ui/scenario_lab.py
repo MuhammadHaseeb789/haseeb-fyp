@@ -1,6 +1,6 @@
-"""Scenario Lab: the two ways of asking "what if", side by side.
+"""Scenario Lab: the two ways of testing a change to the greenhouse, side by side.
 
-  What-if from today     the machine-learning growth model starts from the plants
+  Predictive analysis    the machine-learning growth model starts from the plants
                          as they are now and runs the days ahead with and
                          without a change (whatif_page.py)
   Scenario simulation    the rule-based scenario engine, unchanged: presets,
@@ -41,7 +41,7 @@ class ScenarioLabPage(QWidget):
         outer.setSpacing(0)
         # the three parts are chosen in a segmented control floating at the top right,
         # level with the page title
-        self.switch = Segmented([(WHATIF, "What-if from today", "trend"),
+        self.switch = Segmented([(WHATIF, "Predictive analysis", "trend"),
                                  (SCENARIO, "Scenario simulation", "flask"),
                                  (BED, "3D scenario bed", "box")], WHATIF)
         self.switch.setParent(self)

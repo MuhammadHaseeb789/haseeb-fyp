@@ -97,22 +97,40 @@ def _to_readings(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     return readings, issues, dropped
 
 
-def load_sensor_data(sensor_root: Path) -> ImportResult:
-    """Load every sensor_data.csv found under sensor_root."""
+def find_sensor_files(sensor_root: Path, extra_roots=()) -> list[tuple[Path, Path]]:
+    """(root, file) for every day file. A day can be in more than one folder (the
+    local dataset and the copy brought down from the cloud); the larger copy is
+    read, since the Pi only ever adds lines to a day file."""
+    chosen: dict[str, tuple[int, Path, Path]] = {}
+    for root in [Path(sensor_root), *map(Path, extra_roots)]:
+        if not root.is_dir():
+            continue
+        for path in root.rglob(SENSOR_FILE_NAME):
+            relative = path.relative_to(root).as_posix()
+            size = path.stat().st_size
+            if relative not in chosen or size > chosen[relative][0]:
+                chosen[relative] = (size, root, path)
+    return [(root, path) for _, (_, root, path) in sorted(chosen.items())]
+
+
+def load_sensor_data(sensor_root: Path, extra_roots=()) -> ImportResult:
+    """Load every sensor_data.csv found under sensor_root (and under extra_roots,
+    such as the application's copy of the cloud data)."""
     sensor_root = Path(sensor_root)
-    if not sensor_root.is_dir():
+    extra_roots = [Path(r) for r in extra_roots if Path(r).is_dir()]
+    if not sensor_root.is_dir() and not extra_roots:
         raise DatasetError(f"Sensor folder not found: {sensor_root}")
-    paths = sorted(sensor_root.rglob(SENSOR_FILE_NAME))
-    if not paths:
+    found = find_sensor_files(sensor_root, extra_roots)
+    if not found:
         raise DatasetError(f"No {SENSOR_FILE_NAME} files under {sensor_root}")
 
     reading_parts, issue_parts, file_rows = [], [], []
-    for path in paths:
+    for root, path in found:
         frame, info = read_sensor_file(path)
         readings, issues, dropped = _to_readings(frame)
         info["skipped_lines"] += dropped
         info["rows"] = len(readings)
-        info["file"] = path.relative_to(sensor_root).as_posix()
+        info["file"] = path.relative_to(root).as_posix()
         file_rows.append(info)
         reading_parts.append(readings)
         issue_parts.append(issues)

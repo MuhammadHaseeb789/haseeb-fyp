@@ -74,6 +74,17 @@ CREATE TABLE IF NOT EXISTS flower_measures (
     mtime       REAL
 );
 CREATE INDEX IF NOT EXISTS flower_measures_date ON flower_measures (date);
+CREATE TABLE IF NOT EXISTS decision_actions (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    key     TEXT NOT NULL,              -- the rule behind the decision (analysis/decisions.py)
+    title   TEXT NOT NULL,              -- its wording when the grower acted
+    level   TEXT NOT NULL,              -- its urgency then
+    action  TEXT NOT NULL,              -- done, snoozed or dismissed
+    at      TEXT NOT NULL,
+    until   TEXT NOT NULL,              -- set aside until then
+    undone  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS decision_actions_at ON decision_actions (at);
 CREATE TABLE IF NOT EXISTS camera_positions (
     position_id     INTEGER PRIMARY KEY,
     first_timestamp TEXT NOT NULL,
@@ -335,6 +346,32 @@ class Store:
         return int(row[0]), row[1], row[2]
 
     # ---- flowers in the photos ----------------------------------------------------
+
+    # ---- what the grower did about the decisions (manual data) ----------------
+
+    def save_decision_action(self, key: str, title: str, level: str, action: str,
+                             at, until) -> int:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "INSERT INTO decision_actions (key, title, level, action, at, until) VALUES (?, ?, ?, ?, ?, ?)",
+                (key, title, level, action, pd.Timestamp(at).strftime(TIME_FORMAT),
+                 pd.Timestamp(until).strftime(TIME_FORMAT)))
+            return int(cursor.lastrowid)
+
+    def load_decision_actions(self, since=None) -> list[tuple]:
+        """(id, key, title, level, action, at, until, undone) rows, oldest first."""
+        query = "SELECT id, key, title, level, action, at, until, undone FROM decision_actions"
+        params: tuple = ()
+        if since is not None:
+            query += " WHERE at >= ? OR until > ?"
+            text = pd.Timestamp(since).strftime(TIME_FORMAT)
+            params = (text, text)
+        with self._connect() as connection:
+            return list(connection.execute(query + " ORDER BY at, id", params))
+
+    def undo_decision_action(self, action_id: int) -> None:
+        with self._connect() as connection:
+            connection.execute("UPDATE decision_actions SET undone = 1 WHERE id = ?", (int(action_id),))
 
     def save_flowers(self, rows: list[tuple]) -> None:
         if not rows:

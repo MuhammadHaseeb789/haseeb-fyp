@@ -377,7 +377,8 @@ class DashboardPage(QWidget):
             text, dot, tile = self.science_tiles[key]
             text.setText("–" if value is None or not np.isfinite(value) else f"{value:,.{digits}f}")
             dot.set_state({"good": "green", "warning": "amber", "critical": "red"}.get(level, "slate"), False)
-        decisions = list(getattr(crop, "decisions", []) or [])
+        open_ = getattr(crop, "open_decisions", None)       # leaves out decisions marked done or snoozed
+        decisions = list((open_ if open_ is not None else getattr(crop, "decisions", [])) or [])
         order = {"critical": 0, "warning": 1, "info": 2, "good": 3}
         decisions.sort(key=lambda d: order.get(d.level, 4))
         if decisions:

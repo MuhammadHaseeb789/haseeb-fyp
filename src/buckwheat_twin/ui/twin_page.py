@@ -10,7 +10,7 @@ The bed shows one of three things, chosen at the bottom:
   the crop        any day from sowing to a month ahead: the measured plants up
                   to today, the growth model after; flowers as counted in the
                   photos; the seed-yield estimate for that day
-  a what-if       the end of a What-if run (Scenario Lab): the plants, flowers
+  a projection    the end of a Predictive analysis run (Scenario Lab): the plants, flowers
                   and yield with the change, against no change
   a scenario      a day of the rule-based scenario simulation (Scenario Lab):
                   plant height and health as simulated, the yield that follows
@@ -365,10 +365,10 @@ class TwinPage(QWidget):
                     {"label": "With the change", "value": new_g, "low": new_g * low, "high": new_g * high,
                      "highlight": True}]
             d = new_g - base_g
-            y = {"title": r.get("title", "What-if"), "grams": new_g, "low": new_g * low, "high": new_g * high,
+            y = {"title": r.get("title", "Projection"), "grams": new_g, "low": new_g * low, "high": new_g * high,
                  "sub": f"{d:+.0f} g against no change · harvest ~{r.get('harvest', '–')}",
                  "jar": "with the change", "bars": bars, "explain": why}
-        return {"das": (end - sown).days, "date_text": f"{end:%d %b %Y}", "when": "WHAT-IF",
+        return {"das": (end - sown).days, "date_text": f"{end:%d %b %Y}", "when": "PROJECTION",
                 "stage": science.crop_stage(gdd), "height": state["height"], "leaves": state["leaves"],
                 "branches": state["branches"], "form": float(np.clip(gdd / science.GDD_MATURITY, 0, 1)),
                 "fraction": float(np.clip(gdd / science.GDD_MATURITY, 0, 1)), "gdd": gdd,
