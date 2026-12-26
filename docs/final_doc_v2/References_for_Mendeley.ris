@@ -1,0 +1,529 @@
+TY  - BOOK
+AU  - FAO
+TI  - The future of food and agriculture – Trends and challenges
+PY  - 2017
+PB  - Food and Agriculture Organization of the United Nations
+CY  - Rome
+UR  - https://www.fao.org/3/i6583e/i6583e.pdf
+ID  - fao2017
+ER  - 
+
+TY  - RPRT
+AU  - Finance Division, Government of Pakistan
+TI  - Chapter 2: Agriculture
+T2  - Pakistan Economic Survey 2024-25
+PY  - 2025
+PB  - Ministry of Finance
+CY  - Islamabad
+UR  - https://www.finance.gov.pk/survey/chapter_25/2_Agriculture.pdf
+ID  - pes2025
+ER  - 
+
+TY  - JOUR
+AU  - Wang, Xuewen
+AU  - Chen, Shiyu
+AU  - Ma, Xiao
+AU  - Yssel, Anna E. J.
+AU  - Chaluvadi, Srinivasa R.
+AU  - Johnson, Matthew S.
+AU  - Gangashetty, Prakash
+AU  - Hamidou, Falalou
+AU  - Sanogo, Moussa D.
+AU  - Zwaenepoel, Arthur
+AU  - Wallace, Jason
+AU  - Van de Peer, Yves
+AU  - Bennetzen, Jeffrey L.
+AU  - Van Deynze, Allen
+TI  - Genome sequence and genetic diversity analysis of an under-domesticated orphan crop, white fonio (Digitaria exilis)
+JO  - GigaScience
+PY  - 2021
+VL  - 10
+IS  - 3
+DO  - 10.1093/gigascience/giab013
+SP  - giab013
+ID  - wang2021fonio
+ER  - 
+
+TY  - JOUR
+AU  - Vieites-Álvarez, Yedra
+AU  - Reigosa, Manuel J.
+AU  - Sánchez-Moreiras, Adela M.
+TI  - A decade of advances in the study of buckwheat for organic farming and agroecology (2013-2023)
+JO  - Frontiers in Plant Science
+PY  - 2024
+VL  - 15
+DO  - 10.3389/fpls.2024.1354672
+SP  - 1354672
+ID  - vieites2024
+ER  - 
+
+TY  - JOUR
+AU  - Shamshiri, Redmond Ramin
+AU  - Kalantari, Fatemeh
+AU  - Ting, K. C.
+AU  - Thorp, Kelly R.
+AU  - Hameed, Ibrahim A.
+AU  - Weltzien, Cornelia
+AU  - Ahmad, Desa
+AU  - Shad, Zahra Mojgan
+TI  - Advances in greenhouse automation and controlled environment agriculture: A transition to plant factories and urban agriculture
+JO  - International Journal of Agricultural and Biological Engineering
+PY  - 2018
+VL  - 11
+IS  - 1
+DO  - 10.25165/j.ijabe.20181101.3210
+SP  - 1
+EP  - 22
+ID  - shamshiri2018
+ER  - 
+
+TY  - JOUR
+AU  - Wolfert, Sjaak
+AU  - Ge, Lan
+AU  - Verdouw, Cor
+AU  - Bogaardt, Marc-Jeroen
+TI  - Big Data in Smart Farming – A review
+JO  - Agricultural Systems
+PY  - 2017
+VL  - 153
+DO  - 10.1016/j.agsy.2017.01.023
+SP  - 69
+EP  - 80
+ID  - wolfert2017
+ER  - 
+
+TY  - JOUR
+AU  - Verdouw, Cor
+AU  - Tekinerdogan, Bedir
+AU  - Beulens, Adrie
+AU  - Wolfert, Sjaak
+TI  - Digital twins in smart farming
+JO  - Agricultural Systems
+PY  - 2021
+VL  - 189
+DO  - 10.1016/j.agsy.2020.103046
+SP  - 103046
+ID  - verdouw2021
+ER  - 
+
+TY  - JOUR
+AU  - Peladarinos, Nikolaos
+AU  - Piromalis, Dimitrios
+AU  - Cheimaras, Vasileios
+AU  - Tserepas, Efthymios
+AU  - Munteanu, Radu Adrian
+AU  - Papageorgas, Panagiotis
+TI  - Enhancing Smart Agriculture by Implementing Digital Twins: A Comprehensive Review
+JO  - Sensors
+PY  - 2023
+VL  - 23
+IS  - 16
+DO  - 10.3390/s23167128
+SP  - 7128
+ID  - peladarinos2023
+ER  - 
+
+TY  - JOUR
+AU  - Abdelmoneim, Ahmed A.
+AU  - Al Kalaany, Christa M.
+AU  - Khadra, Roula
+AU  - Derardja, Bilal
+AU  - Dragonetti, Giovanna
+TI  - Calibration of Low-Cost Capacitive Soil Moisture Sensors for Irrigation Management Applications
+JO  - Sensors
+PY  - 2025
+VL  - 25
+IS  - 2
+DO  - 10.3390/s25020343
+SP  - 343
+ID  - abdelmoneim2025
+ER  - 
+
+TY  - JOUR
+AU  - Hidayat, Muhammad Nurjati
+AU  - Hazarika, Hemanta
+AU  - Kanaya, Haruichi
+TI  - Calibration and Performance Evaluation of Cost-Effective Capacitive Moisture Sensor in Slope Model Experiments
+JO  - Sensors
+PY  - 2024
+VL  - 24
+IS  - 24
+DO  - 10.3390/s24248156
+SP  - 8156
+ID  - hidayat2024
+ER  - 
+
+TY  - JOUR
+AU  - Decorte, Thomas
+AU  - Mortier, Steven
+AU  - Lembrechts, Jonas J.
+AU  - Meysman, Filip J. R.
+AU  - Latré, Steven
+AU  - Mannens, Erik
+AU  - Verdonck, Tim
+TI  - Missing Value Imputation of Wireless Sensor Data for Environmental Monitoring
+JO  - Sensors
+PY  - 2024
+VL  - 24
+IS  - 8
+DO  - 10.3390/s24082416
+SP  - 2416
+ID  - decorte2024
+ER  - 
+
+TY  - JOUR
+AU  - Ge, Haixiao
+AU  - Lv, Gaoqiang
+AU  - Qin, Yang
+AU  - Shen, Min
+TI  - Assessing leaf nitrogen concentration in rice using RGB imaging: a comparative study at leaf, canopy, and plot scales
+JO  - Frontiers in Plant Science
+PY  - 2025
+VL  - 16
+DO  - 10.3389/fpls.2025.1599177
+SP  - 1599177
+ID  - ge2025
+ER  - 
+
+TY  - JOUR
+AU  - Wang, Li
+TI  - Digital Twins in Agriculture: A Review of Recent Progress and Open Issues
+JO  - Electronics
+PY  - 2024
+VL  - 13
+IS  - 11
+DO  - 10.3390/electronics13112209
+SP  - 2209
+ID  - wang2024dt
+ER  - 
+
+TY  - JOUR
+AU  - Tsaousidis, Marios
+AU  - Kalampokas, Theofanis
+AU  - Vrochidou, Eleni
+AU  - Papakostas, George A.
+TI  - AI-Enabled Digital Twins in Agriculture
+JO  - AI
+PY  - 2026
+VL  - 7
+IS  - 3
+DO  - 10.3390/ai7030108
+SP  - 108
+ID  - tsaousidis2026
+ER  - 
+
+TY  - JOUR
+AU  - Awais, Muhammad
+AU  - Wang, Xiuquan
+AU  - Hussain, Sajjad
+AU  - Aziz, Farhan
+AU  - Mahmood, Muhammad Qasim
+TI  - Advancing Precision Agriculture Through Digital Twins and Smart Farming Technologies: A Review
+JO  - AgriEngineering
+PY  - 2025
+VL  - 7
+IS  - 5
+DO  - 10.3390/agriengineering7050137
+SP  - 137
+ID  - awais2025
+ER  - 
+
+TY  - JOUR
+AU  - Gund, Rajesh
+AU  - Badgujar, Chetan M.
+AU  - Samiappan, Sathishkumar
+AU  - Jagadamma, Sindhu
+TI  - Application of Digital Twin Technology in Smart Agriculture: A Bibliometric Review
+JO  - Agriculture
+PY  - 2025
+VL  - 15
+IS  - 17
+DO  - 10.3390/agriculture15171799
+SP  - 1799
+ID  - gund2025
+ER  - 
+
+TY  - JOUR
+AU  - Kalyani, Yogeswaranathan
+AU  - Vorster, Liam
+AU  - Whetton, Rebecca
+AU  - Collier, Rem
+TI  - Application Scenarios of Digital Twins for Smart Crop Farming through Cloud–Fog–Edge Infrastructure
+JO  - Future Internet
+PY  - 2024
+VL  - 16
+IS  - 3
+DO  - 10.3390/fi16030100
+SP  - 100
+ID  - kalyani2024
+ER  - 
+
+TY  - JOUR
+AU  - Goldenits, Georg
+AU  - Mallinger, Kevin
+AU  - Raubitzek, Sebastian
+AU  - Neubauer, Thomas
+TI  - Current applications and potential future directions of reinforcement learning-based Digital Twins in agriculture
+PY  - 2024
+PB  - arXiv
+DO  - 10.48550/arXiv.2406.08854
+UR  - https://arxiv.org/abs/2406.08854
+ID  - goldenits2024
+ER  - 
+
+TY  - JOUR
+AU  - Banerjee, Sayan
+AU  - Mukherjee, Aniruddha
+AU  - Kamboj, Suket
+TI  - Precision Agriculture Revolution: Integrating Digital Twins and Advanced Crop Recommendation for Optimal Yield
+PY  - 2025
+PB  - arXiv
+UR  - https://arxiv.org/abs/2502.04054
+ID  - banerjee2025
+ER  - 
+
+TY  - JOUR
+AU  - Akintan, Oreofeoluwa
+AU  - Babawale, Sodiq
+AU  - Olomo, Ayooluwaposi
+AU  - Adeyemo, Ridwan
+AU  - Opadotun, Oluwaseun
+AU  - Ajayi, John Temitope
+AU  - Mba, Patience Chizoba
+AU  - Njoku, Judith Nkechinyere
+AU  - Chesang, Andrew
+AU  - Zahid, Azlan
+AU  - Uyeh, Daniel Dooyum
+TI  - A Digital Twin Framework for Sensor Selection and Microclimate Monitoring in Greenhouses
+JO  - AgriEngineering
+PY  - 2025
+VL  - 7
+IS  - 10
+DO  - 10.3390/agriengineering7100315
+SP  - 315
+ID  - akintan2025
+ER  - 
+
+TY  - JOUR
+AU  - Liu, Wenhe
+AU  - Li, Yucong
+AU  - Yang, Mengmeng
+AU  - Pang, Kexin
+AU  - Xu, Zhanyang
+AU  - Yao, Mingze
+AU  - Bai, Yikui
+AU  - Zhang, Feng
+TI  - Microclimate Prediction of Solar Greenhouse with Pad–Fan Cooling Systems Using a Machine and Deep Learning Approach
+JO  - Agriculture
+PY  - 2025
+VL  - 15
+IS  - 20
+DO  - 10.3390/agriculture15202107
+SP  - 2107
+ID  - liu2025
+ER  - 
+
+TY  - JOUR
+AU  - Lin, Yi-Shan
+AU  - Fang, Shih-Lun
+AU  - Kang, Le
+AU  - Chen, Chu-Chung
+AU  - Yao, Min-Hwi
+AU  - Kuo, Bo-Jein
+TI  - Combining Recurrent Neural Network and Sigmoid Growth Models for Short-Term Temperature Forecasting and Tomato Growth Prediction in a Plastic Greenhouse
+JO  - Horticulturae
+PY  - 2024
+VL  - 10
+IS  - 3
+DO  - 10.3390/horticulturae10030230
+SP  - 230
+ID  - lin2024
+ER  - 
+
+TY  - JOUR
+AU  - Jeon, Yu-Jin
+AU  - Kim, Joon Yong
+AU  - Hwang, Kue-Seung
+AU  - Cho, Woo-Jae
+AU  - Kim, Hak-Jin
+AU  - Jung, Dae-Hyun
+TI  - Machine Learning-Powered Forecasting of Climate Conditions in Smart Greenhouse Containing Netted Melons
+JO  - Agronomy
+PY  - 2024
+VL  - 14
+IS  - 5
+DO  - 10.3390/agronomy14051070
+SP  - 1070
+ID  - jeon2024
+ER  - 
+
+TY  - JOUR
+AU  - Arnaud, Soumo Emmanuel
+AU  - Calisti, Marcello
+AU  - Polydoros, Athanasios
+TI  - Data-Driven Greenhouse Climate Regulation in Lettuce Cultivation Using BiLSTM and GRU Predictive Control
+PY  - 2025
+PB  - arXiv
+UR  - https://arxiv.org/abs/2507.21669
+ID  - arnaud2025
+ER  - 
+
+TY  - JOUR
+AU  - Bashir, Muhammad Jawad
+AU  - Henna, Shagufta
+AU  - Furey, Eoghan
+TI  - Explainable AI for Smart Greenhouse Control: Interpretability of Temporal Fusion Transformer in the Internet of Robotic Things
+PY  - 2025
+PB  - arXiv
+UR  - https://arxiv.org/abs/2512.11852
+ID  - bashir2025
+ER  - 
+
+TY  - JOUR
+AU  - Wang, Mingjun
+AU  - Qin, Changdi
+TI  - The application of artificial intelligence in crop growth prediction: Methods, challenges, and prospects
+JO  - Advances in Resources Research
+PY  - 2025
+VL  - 5
+IS  - 4
+DO  - 10.50908/arr.5.4_1784
+SP  - 1784
+EP  - 1803
+ID  - wangqin2025
+ER  - 
+
+TY  - JOUR
+AU  - Smoleňová, Katarína
+AU  - Vilfan, Nastassia
+AU  - Bustos-Korts, Daniela
+AU  - van Daalen, Tim
+AU  - de Visser, Pieter
+AU  - Kaiser, Elias
+AU  - van de Zedde, Rick
+AU  - Evers, Jochem
+TI  - Development of a tomato functional–structural plant model for digital twin applications
+JO  - in silico Plants
+PY  - 2025
+VL  - 7
+IS  - 2
+DO  - 10.1093/insilicoplants/diaf022
+SP  - diaf022
+ID  - smolenova2025
+ER  - 
+
+TY  - CPAPER
+AU  - La Guardia, Marcello
+AU  - Koeva, Mila
+AU  - Díaz-Vilariño, Lucia
+AU  - Nourian, Pirouz
+TI  - Open-Source Solutions for Real-Time 3D Geospatial Web Integration
+T2  - The International Archives of the Photogrammetry, Remote Sensing and Spatial Information Sciences
+PY  - 2024
+VL  - XLVIII-4-2024
+PB  - Copernicus GmbH
+DO  - 10.5194/isprs-archives-XLVIII-4-2024-289-2024
+SP  - 289
+EP  - 295
+ID  - laguardia2024
+ER  - 
+
+TY  - JOUR
+AU  - Defalque, Corentin
+AU  - Laeremans, Joy
+AU  - Drugmand, Jonathan
+AU  - Fopessi Tcheutchoua, Chanceline
+AU  - Meng, Yu
+AU  - Zhou, Meiliang
+AU  - Zhang, Kaixuan
+AU  - Quinet, Muriel
+TI  - Drought and High Temperatures Impact the Plant–Pollinator Interactions in Fagopyrum esculentum
+JO  - Plants
+PY  - 2025
+VL  - 14
+IS  - 1
+DO  - 10.3390/plants14010131
+SP  - 131
+ID  - defalque2025
+ER  - 
+
+TY  - JOUR
+AU  - Virili, Alessandra
+AU  - Petris, Raffaela
+AU  - Miceli, Fabiano
+TI  - Late summer sowing positively affects yield of lowland buckwheat in Northeastern Italy
+JO  - Italian Journal of Agronomy
+PY  - 2024
+VL  - 19
+IS  - 4
+DO  - 10.1016/j.ijagro.2024.100022
+SP  - 100022
+ID  - virili2024
+ER  - 
+
+TY  - JOUR
+AU  - Breiman, Leo
+TI  - Random Forests
+JO  - Machine Learning
+PY  - 2001
+VL  - 45
+IS  - 1
+DO  - 10.1023/A:1010933404324
+SP  - 5
+EP  - 32
+ID  - breiman2001
+ER  - 
+
+TY  - JOUR
+AU  - Friedman, Jerome H.
+TI  - Greedy function approximation: A gradient boosting machine
+JO  - The Annals of Statistics
+PY  - 2001
+VL  - 29
+IS  - 5
+DO  - 10.1214/aos/1013203451
+SP  - 1189
+EP  - 1232
+ID  - friedman2001
+ER  - 
+
+TY  - RPRT
+AU  - Allen, Richard G.
+AU  - Pereira, Luis S.
+AU  - Raes, Dirk
+AU  - Smith, Martin
+TI  - Crop evapotranspiration – Guidelines for computing crop water requirements
+PY  - 1998
+PB  - Food and Agriculture Organization of the United Nations
+CY  - Rome
+UR  - https://www.fao.org/3/X0490E/X0490E00.htm
+ID  - allen1998
+ER  - 
+
+TY  - JOUR
+AU  - Faust, James E.
+AU  - Logan, Joanne
+TI  - Daily Light Integral: A Research Review and High-resolution Maps of the United States
+JO  - HortScience
+PY  - 2018
+VL  - 53
+IS  - 9
+DO  - 10.21273/HORTSCI13144-18
+SP  - 1250
+EP  - 1257
+ID  - faust2018
+ER  - 
+
+TY  - JOUR
+AU  - McMaster, Gregory S.
+AU  - Wilhelm, W. W.
+TI  - Growing degree-days: one equation, two interpretations
+JO  - Agricultural and Forest Meteorology
+PY  - 1997
+VL  - 87
+IS  - 4
+DO  - 10.1016/S0168-1923(97)00027-0
+SP  - 291
+EP  - 300
+ID  - mcmaster1997
+ER  - 
